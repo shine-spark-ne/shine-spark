@@ -1,0 +1,136 @@
+// spark-api: the only way the Spark website reads or writes data, and its route to Claude.
+// Access is checked against two shared passcodes stored as secrets:
+//   SPARK_PASSCODE    – SHINE members (submit ideas, feedback, partners)
+//   SPARK_ADMIN_CODE  – editors (also change frameworks/settings, delete ideas)
+// ANTHROPIC_API_KEY powers Claude scoring, plans and partner suggestions.
+// The table has RLS on with no policies, so the browser can never reach it directly.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+
+const COLS = new Set(["ideas", "frameworks", "partners", "settings"]);
+const EDITOR_COLS = new Set(["frameworks", "settings"]);
+const MODEL = Deno.env.get("SPARK_MODEL") || "claude-sonnet-5-5";
+const ID_RE = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "content-type, x-spark-code, apikey, authorization, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+// Light per-instance throttle on Claude calls (per passcode level).
+const aiHits = new Map<string, number[]>();
+function throttled(key: string, perMinute = 12) {
+  const now = Date.now();
+  const hits = (aiHits.get(key) || []).filter((t) => now - t < 60_000);
+  if (hits.length >= perMinute) return true;
+  hits.push(now);
+  aiHits.set(key, hits);
+  return false;
+}
+
+function safeEqual(a: string, b: string) {
+  if (!a || !b || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const code = (req.headers.get("x-spark-code") || "").trim();
+  const member = Deno.env.get("SPARK_PASSCODE") || "";
+  const editor = Deno.env.get("SPARK_ADMIN_CODE") || "";
+  const level = safeEqual(code, editor) ? "admin" : safeEqual(code, member) ? "member" : null;
+  if (!level) return json({ error: "Passcode not recognised", code: "not_granted" }, 401);
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
+  const { action, collection, id, data } = body as { action: string; collection: string; id: string; data: Record<string, unknown> };
+
+  if (["list", "set", "update", "delete"].includes(action)) {
+    if (!COLS.has(collection)) return json({ error: "Unknown collection" }, 400);
+    if (action !== "list") {
+      if (typeof id !== "string" || !ID_RE.test(id)) return json({ error: "Bad id" }, 400);
+      if (EDITOR_COLS.has(collection) && level !== "admin") return json({ error: "Only editors can change this", code: "not_granted" }, 403);
+      if (action === "delete" && collection === "ideas" && level !== "admin") return json({ error: "Only editors can delete ideas", code: "not_granted" }, 403);
+    }
+    if (action === "set" || action === "update") {
+      if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: "Bad data" }, 400);
+      if (JSON.stringify(data).length > 250_000) return json({ error: "That's too much data for one record" }, 413);
+    }
+  }
+
+  switch (action) {
+    case "auth":
+      return json({ level });
+
+    case "list": {
+      const { data: rows, error } = await sb.from("spark_docs").select("id,data").eq("collection", collection).limit(5000);
+      if (error) return json({ error: error.message }, 500);
+      return json({ docs: rows });
+    }
+
+    case "set": {
+      const { error } = await sb.from("spark_docs").upsert({ collection, id, data, updated_at: new Date().toISOString() });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "update": {
+      const { data: row, error: e1 } = await sb.from("spark_docs").select("data").eq("collection", collection).eq("id", id).maybeSingle();
+      if (e1) return json({ error: e1.message }, 500);
+      if (!row) return json({ error: "Not found" }, 404);
+      const merged: Record<string, unknown> = { ...(row.data as Record<string, unknown>) };
+      for (const [k, v] of Object.entries(data)) {
+        if (v && typeof v === "object" && (v as Record<string, unknown>).__delete__ === true) delete merged[k];
+        else merged[k] = v;
+      }
+      const { error } = await sb.from("spark_docs").update({ data: merged, updated_at: new Date().toISOString() }).eq("collection", collection).eq("id", id);
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "delete": {
+      const { error } = await sb.from("spark_docs").delete().eq("collection", collection).eq("id", id);
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "ai": {
+      const key = Deno.env.get("ANTHROPIC_API_KEY");
+      if (!key) return json({ error: "Claude isn't set up on this site yet", code: "not_granted" }, 503);
+      const prompt = String(body.prompt || "");
+      if (!prompt || prompt.length > 60_000) return json({ error: "Bad prompt" }, 400);
+      if (throttled(level)) return json({ error: "Too many requests, try again in a minute", code: "rate_limited" }, 429);
+      const wantJson = body.mode === "json";
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: MODEL,
+          max_tokens: 8000,
+          messages: [{ role: "user", content: wantJson ? prompt + "\n\nRespond with the JSON only: no code fences, no commentary." : prompt }],
+        }),
+      });
+      if (r.status === 429 || r.status === 529) return json({ error: "Claude is busy", code: "rate_limited" }, 429);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: j?.error?.message || "Claude request failed" }, 502);
+      const text = (j.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+      if (!wantJson) return json({ text });
+      const s = text.indexOf("{"), e = text.lastIndexOf("}");
+      try { return json({ json: JSON.parse(text.slice(s, e + 1)) }); }
+      catch { return json({ error: "Claude's answer wasn't valid JSON", code: "invalid_json" }, 502); }
+    }
+
+    default:
+      return json({ error: "Unknown action" }, 400);
+  }
+});

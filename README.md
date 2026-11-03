@@ -1,2 +1,16 @@
-# shine-spark
-Spark by SHINE: idea-to-project app for SHINE members
+# Spark by SHINE
+
+A website where SHINE (Social Housing Innovation North East) members submit innovation ideas. Spark scores each idea against the frameworks your team sets, suggests a way of working and a starter plan, and connects members with partners who could help. It learns from the outcomes members record.
+
+- **Front end:** `index.html`, a static page served by GitHub Pages. Build it from `src/app.html` and `src/shim.js` with `python3 build.py <SUPABASE_URL> <PUBLISHABLE_KEY>`.
+- **Data and AI:** the Supabase Edge Function `spark-api` (`supabase/functions/spark-api`). It is the only route to the `spark_docs` table, which has row-level security on and no policies, and to Claude.
+- **Access:** there are no logins. Members enter a shared passcode (`SPARK_PASSCODE`), and editors use `SPARK_ADMIN_CODE`, which also lets them change frameworks and settings and delete ideas.
+
+## Secrets (Supabase → Edge Functions → Secrets)
+
+| Name | What it is |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude API key for scoring, plans and partner suggestions |
+| `SPARK_PASSCODE` | Member passcode to share with SHINE members |
+| `SPARK_ADMIN_CODE` | Editor passcode, kept to the core team |
+| `SPARK_MODEL` | Optional. Claude model id; defaults to `claude-sonnet-5-5` |

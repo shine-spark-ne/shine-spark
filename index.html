@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Spark by SHINE: submit social housing innovation ideas, score them and get a practical plan to start.">
+<meta name="robots" content="noindex">
+<title>Spark by SHINE</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300&display=swap">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<style>
+/* Layout: sticky navy header with tab nav; one centred working column (max 1120px); idea cards in an auto-fill grid; detail view is score summary, then framework panels, then plan, then feedback. */
+/* Brand tokens: SHINE palette from weareshine.net (black, white, slate #545A5D, charcoal #2E292B, greys) and Poppins (300 body, 600 headings). */
+:root{
+  --ink:#2E292B; --ink-soft:#545A5D; --muted:#6B6B6B;
+  --sun:#545A5D; --sun-soft:#EFEEEF; --on-sun:#FFFFFF;
+  --sea:#545A5D; --sea-soft:#E0DFE0; --on-sea:#FFFFFF;
+  --bg:#F6F6F6; --surface:#FFFFFF; --surface-2:#EFEEEF; --line:#E0DFE0;
+  --head:#000000; --on-head:#FFFFFF; --band:#FFFFFF; --on-band:#000000;
+  --good:#2F7D4F; --good-soft:#E3F1E8; --warn:#9A5B00; --warn-soft:#FBEFD9; --bad:#B3362A; --bad-soft:#F8E2DF;
+  --focus:#545A5D;
+  --f-display:"Poppins", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --ink:#F2F2F2; --ink-soft:#E0DFE0; --muted:#A6A6A6;
+  --sun:#E0DFE0; --sun-soft:#2A2B2D; --on-sun:#000000;
+  --sea:#A6A6A6; --sea-soft:#2F3335; --on-sea:#000000;
+  --bg:#111112; --surface:#1B1C1D; --surface-2:#242627; --line:#36393B;
+  --head:#000000; --on-head:#FFFFFF; --band:#FFFFFF; --on-band:#000000;
+  --good:#6FCB93; --good-soft:#173826; --warn:#F0B35A; --warn-soft:#3A2B13; --bad:#F08A7E; --bad-soft:#3E1D1A;
+  --focus:#FFFFFF;
+  color-scheme:dark }}
+:root[data-theme="dark"]{
+  --ink:#F2F2F2; --ink-soft:#E0DFE0; --muted:#A6A6A6;
+  --sun:#E0DFE0; --sun-soft:#2A2B2D; --on-sun:#000000;
+  --sea:#A6A6A6; --sea-soft:#2F3335; --on-sea:#000000;
+  --bg:#111112; --surface:#1B1C1D; --surface-2:#242627; --line:#36393B;
+  --head:#000000; --on-head:#FFFFFF; --band:#FFFFFF; --on-band:#000000;
+  --good:#6FCB93; --good-soft:#173826; --warn:#F0B35A; --warn-soft:#3A2B13; --bad:#F08A7E; --bad-soft:#3E1D1A;
+  --focus:#FFFFFF;
+  color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15.5px;line-height:1.6;font-weight:400}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--head)}
+h1,h2,h3,h4{font-family:var(--f-display);line-height:1.2;margin:0;text-wrap:balance;font-weight:600}
+h1{font-size:1.9rem} h2{font-size:1.35rem} h3{font-size:1.1rem} h4{font-size:.95rem}
+p{margin:0}
+a{color:var(--sea)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;isolation:isolate;top:env(safe-area-inset-top,0px);z-index:5;background:var(--head);color:var(--on-head)}
+.top .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-block:12px}
+.brand{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--on-head)}
+.brand b{font-family:var(--f-display);font-weight:600;font-size:1.3rem;padding-left:14px;border-left:1px solid #545A5D}
+.brand span{display:none}
+.brand img{height:40px;width:auto;display:block}
+.brand svg{flex:none}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav.tabs a{color:var(--on-head);text-decoration:none;padding:7px 14px;border-radius:999px;font-weight:400;font-size:.95rem;opacity:.85}
+nav.tabs a:hover{opacity:1;background:rgba(255,255,255,.08)}
+nav.tabs a[aria-current="page"]{background:var(--band);color:var(--on-band);opacity:1}
+main{padding-block:28px 64px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.eyebrow{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.lede{color:var(--ink-soft);max-width:65ch;font-weight:300;font-size:1.05rem}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.panel.flat{background:var(--surface-2);border-color:transparent}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);padding:9px 16px;border-radius:999px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--ink-soft)}
+.btn.primary{background:var(--sun);border-color:var(--sun);color:var(--on-sun)}
+.btn.primary:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.sea{background:var(--sea);border-color:var(--sea);color:var(--on-sea)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink-soft)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:700;background:var(--surface-2);color:var(--ink-soft);white-space:nowrap}
+.chip.good{background:var(--good-soft);color:var(--good)} .chip.warn{background:var(--warn-soft);color:var(--warn)} .chip.bad{background:var(--bad-soft);color:var(--bad)} .chip.sea{background:var(--sea-soft);color:var(--sea)} .chip.sun{background:var(--sun-soft);color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.stat .n{font-family:var(--f-display);font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:var(--ink);min-width:0}
+.card:hover{border-color:var(--sea)}
+.card h3{font-size:1.02rem}
+.card .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.85rem;color:var(--muted)}
+.scorepill{display:flex;align-items:baseline;gap:4px;font-family:var(--f-display);font-variant-numeric:tabular-nums}
+.scorepill b{font-size:1.5rem;font-weight:600}
+.bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sea);border-radius:99px}
+.bar.sun i{background:var(--sun)}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;min-width:0}
+label.f .hint{font-weight:400;color:var(--muted);font-size:.88rem}
+input[type=text],input[type=number],select,textarea{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{min-height:96px;resize:vertical}
+.form2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:640px){.form2{grid-template-columns:1fr} h1{font-size:1.55rem}}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.steps span{padding:4px 12px;border-radius:999px;background:var(--surface-2);font-weight:600;font-size:.88rem;color:var(--muted)}
+.steps span.on{background:var(--ink);color:var(--bg)}
+.crit{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:6px 20px;padding:14px 0;border-top:1px solid var(--line)}
+.crit:first-of-type{border-top:0}
+@media (max-width:640px){.crit{grid-template-columns:1fr}}
+.rate{display:flex;gap:4px}
+.rate button{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 0;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.rate button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rate button.ai{box-shadow:inset 0 -4px 0 #A6A6A6}
+.rate button.ai[aria-pressed="true"]{box-shadow:inset 0 -4px 0 #DCDCDC}
+.why{font-size:.87rem;color:var(--ink-soft);background:var(--sun-soft);border-radius:8px;padding:6px 10px}
+.fwgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.mx{width:100%;max-width:280px;height:auto;display:block}
+.mx text{font-family:var(--f-body);fill:var(--muted);font-size:9px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:10px;align-items:center;font-size:.92rem;padding:3px 0}
+.crow .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:start}
+@media (max-width:720px){.hero{grid-template-columns:1fr}}
+.bigscore{background:#545A5D;color:var(--on-head);border-radius:var(--r);padding:18px 22px;min-width:220px}
+.bigscore .n{font-family:var(--f-display);font-size:3rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.bigscore .n small{font-size:1rem;opacity:.7}
+.bigscore .band{margin-top:8px;display:inline-block;background:var(--band);color:var(--on-band);padding:3px 10px;border-radius:999px;font-weight:700;font-size:.85rem}
+.plan h3{margin-bottom:6px}
+.plan ul{margin:0;padding-left:20px} .plan li{margin:3px 0}
+.phases{display:grid;gap:10px}
+.phase{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.phase .wk{font-family:var(--f-display);font-weight:600;color:var(--sea)}
+@media (max-width:640px){.phase{grid-template-columns:1fr;gap:6px}}
+.method{border-left:4px solid var(--sun);padding:6px 0 6px 12px}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{text-align:left;padding:28px;border:2px dashed var(--line);border-radius:var(--r);display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;font-weight:600;font-size:.88rem;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.critedit{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) 80px auto auto;gap:8px;align-items:center}
+@media (max-width:720px){.critedit{grid-template-columns:1fr 1fr}}
+footer{border-top:1px solid var(--line);padding-block:20px;color:var(--muted);font-size:.86rem}
+.onemap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between;background:#545A5D;color:#FFFFFF;border-radius:var(--r);padding:18px 20px}
+.onemap h3{color:#FFFFFF}
+.btn.onbtn{background:#FFFFFF;color:#000000;border-color:#FFFFFF}
+.btn.onbtn:hover{background:#000000;color:#FFFFFF;border-color:#000000}
+.banner{background:var(--sun-soft);border:1px solid var(--sun);border-radius:var(--r);padding:12px 16px}
+
+/* ---------- shine layer: foil, rings, motion ---------- */
+:root{ --foil:linear-gradient(100deg,#8f8f8f 0%,#f2f2f2 22%,#b9b9b9 40%,#ffffff 52%,#a6a6a6 70%,#e6e6e6 88%,#9a9a9a 100%); --shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06); --shadow-hi:0 2px 4px rgba(0,0,0,.06),0 16px 40px rgba(0,0,0,.12); --ring-track:#E0DFE0 }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-hi:0 12px 36px rgba(0,0,0,.55); --ring-track:#36393B }}
+:root[data-theme="dark"]{ --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-hi:0 12px 36px rgba(0,0,0,.55); --ring-track:#36393B }
+header.top{box-shadow:0 1px 0 rgba(255,255,255,.08)}
+header.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--foil);opacity:.55}
+nav.tabs a{transition:background .2s,color .2s,opacity .2s}
+.foil{background:var(--foil);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 2.8s ease-out 1 both}
+@keyframes sheen{from{background-position:100% 0}to{background-position:0 0}}
+.heroband{position:relative;overflow:hidden;background:#000000;color:#FFFFFF;border-radius:14px;padding:clamp(24px,5vw,48px);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:end}
+.heroband::before{content:"";position:absolute;inset:-40% -10% auto auto;width:520px;height:520px;background:radial-gradient(closest-side,rgba(255,255,255,.16),rgba(255,255,255,0));pointer-events:none}
+.heroband::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
+.heroband h1{font-size:clamp(2rem,5vw,3.2rem);font-weight:600;line-height:1.08;letter-spacing:-.01em}
+.heroband p{color:#CFCFCF;font-weight:300;max-width:52ch;font-size:1.05rem}
+.heroband .eyebrow{color:#A6A6A6}
+.heroband .btn{border-color:#FFFFFF}
+.heroband .btn.light{background:#FFFFFF;color:#000000}
+.heroband .btn.light:hover{background:#E0DFE0}
+.heroband .btn.outline{background:transparent;color:#FFFFFF;border-color:rgba(255,255,255,.5)}
+.heroband .btn.outline:hover{border-color:#FFFFFF}
+.herostats{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative}
+.herostats div{border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:12px 14px;background:rgba(255,255,255,.04)}
+.herostats b{display:block;font-family:var(--f-display);font-size:1.7rem;font-weight:600;font-variant-numeric:tabular-nums}
+.herostats span{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#A6A6A6;font-weight:600}
+@media (max-width:760px){.heroband{grid-template-columns:1fr}}
+.panel,.stat{box-shadow:var(--shadow)}
+.card{box-shadow:var(--shadow);transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-hi);border-color:var(--line)}
+.card .cardtop{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.btn{transition:background .18s,color .18s,border-color .18s,transform .12s,box-shadow .18s}
+.btn:active{transform:translateY(1px)}
+.btn.primary{box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 4px 14px rgba(84,90,93,.28)}
+.ringwrap{position:relative;display:inline-grid;place-items:center;flex:none}
+.ringwrap .rn{position:absolute;font-family:var(--f-display);font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
+.ring circle.v{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+main.anim .ring circle.v{animation:ringin 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ringin{from{stroke-dashoffset:var(--c)}}
+.bigscore{background:#000000;position:relative;overflow:hidden;display:flex;gap:18px;align-items:center;box-shadow:var(--shadow-hi);border-radius:14px}
+.bigscore::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
+.bigscore .band{background:var(--foil);color:#000000}
+main.anim > .stack > *{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+main.anim > .stack > *:nth-child(2){animation-delay:.05s} main.anim > .stack > *:nth-child(3){animation-delay:.1s} main.anim > .stack > *:nth-child(4){animation-delay:.15s}
+@keyframes rise{from{opacity:.35;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stepper{display:flex;align-items:center;gap:0;list-style:none;margin:0;padding:0;max-width:640px}
+.stepper li{display:flex;align-items:center;gap:10px;flex:1;font-weight:600;font-size:.92rem;color:var(--muted);min-width:0}
+.stepper li:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--line);margin:0 12px;border-radius:2px}
+.stepper li.done:not(:last-child)::after{background:var(--ink-soft)}
+.stepper .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--surface);font-size:.85rem;flex:none;transition:all .25s}
+.stepper li.on{color:var(--ink)} .stepper li.on .dot{background:var(--ink);border-color:var(--ink);color:var(--bg);box-shadow:0 0 0 4px var(--sea-soft)}
+.stepper li.done .dot{background:var(--ink-soft);border-color:var(--ink-soft);color:#FFFFFF}
+@media (max-width:560px){.stepper .lbl{display:none} .stepper li.on .lbl{display:inline}}
+.rate button{transition:background .15s,color .15s,border-color .15s,transform .1s}
+.rate button:hover{border-color:var(--ink-soft);transform:translateY(-1px)}
+.ratehint{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
+.phases{position:relative;padding-left:26px}
+.phases::before{content:"";position:absolute;left:8px;top:18px;bottom:18px;width:2px;background:linear-gradient(var(--ink-soft),var(--line))}
+.phase{position:relative;box-shadow:var(--shadow)}
+.phase::before{content:"";position:absolute;left:-24px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--surface);border:3px solid var(--ink-soft)}
+.phase:first-child::before{background:var(--ink-soft)}
+.skel{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.skel div{height:150px;border-radius:var(--r);background:linear-gradient(90deg,var(--surface-2) 0%,var(--surface) 50%,var(--surface-2) 100%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.toast{box-shadow:var(--shadow-hi);animation:rise .25s ease-out both}
+@media (prefers-reduced-motion:reduce){ .foil,main.anim > .stack > *,main.anim .ring circle.v,.skel div,.toast{animation:none} .card:hover{transform:none} *{transition:none!important} }
+
+.gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
+.gatebox{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
+.gatebox h1{font-size:clamp(2rem,6vw,2.8rem);line-height:1.08;color:#FFFFFF}
+.gatebox p{color:#CFCFCF;font-weight:300}
+.gatelbl{font-weight:600;font-size:.9rem}
+.gatebox input{background:#111112;color:#FFFFFF;border:1px solid #36393B;border-radius:8px;padding:12px}
+.gatebox .btn.light{background:#FFFFFF;color:#000000;border-color:#FFFFFF;align-self:flex-start}
+.gateerr{color:#F08A7E!important;min-height:1.2em;margin:0}
+.linkbtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#ideas" aria-label="Spark by SHINE home">
+      <img src="data:image/png;base64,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" alt="SHINE" width="139" height="40">
+      <b>Spark</b><span>by SHINE</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#ideas" data-r="ideas">Ideas</a>
+      <a href="#submit" data-r="submit">Submit an idea</a>
+      <a href="#frameworks" data-r="frameworks">Frameworks</a>
+      <a href="#partners" data-r="partners">Partners</a>
+      <a href="#learning" data-r="learning">Learning</a>
+      <a href="https://weareshine.net/onemap/" target="_blank" rel="noopener">OneMap ↗</a>
+    </nav>
+  </div>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a9a9a"/><stop offset=".35" stop-color="#f4f4f4"/><stop offset=".55" stop-color="#bdbdbd"/><stop offset=".75" stop-color="#ffffff"/><stop offset="1" stop-color="#a6a6a6"/></linearGradient></defs></svg>
+<main class="wrap" id="main" aria-live="polite"></main>
+<footer class="wrap">For SHINE members · Social Housing Innovation North East · Working together to innovate in social housing</footer>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* Spark standalone runtime: provides the same claude.use("db" | "user" | "sample") interface
+   the app was written against, backed by the spark-api Supabase Edge Function.
+   Access is a shared member passcode (or an editor passcode), not a login. */
+(function () {
+  const CFG = { url: "https://ixsvmpnjefpcwifuzpzp.supabase.co", key: "sb_publishable_7LBZCftCmpzLFxtGDh3jMA_7z4Ta1W0" };
+  const FN = CFG.url + "/functions/v1/spark-api";
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  let code = store.get("spark-code");
+  let level = null;
+
+  async function call(action, payload) {
+    const r = await fetch(FN, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: CFG.key, "x-spark-code": code || "" },
+      body: JSON.stringify(Object.assign({ action }, payload || {})),
+    });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      const err = new Error(j.error || "Request failed (" + r.status + ")");
+      err.code = j.code || (r.status === 401 || r.status === 403 ? "not_granted" : r.status === 429 ? "rate_limited" : "unavailable");
+      throw err;
+    }
+    return j;
+  }
+
+  /* ---------- passcode gate ---------- */
+  function gate() {
+    return new Promise((resolve) => {
+      const o = document.createElement("div");
+      o.className = "gate";
+      o.innerHTML =
+        '<form class="gatebox" novalidate>' +
+        '<div class="eyebrow" style="color:#A6A6A6">SHINE · Spark</div>' +
+        '<h1><span class="foil">Every good idea</span><br>deserves a start.</h1>' +
+        '<p>Spark is for SHINE members. Enter the member passcode you were given to open it.</p>' +
+        '<label for="gate-code" class="gatelbl">Member passcode</label>' +
+        '<input id="gate-code" type="password" autocomplete="current-password" required>' +
+        '<p class="gateerr" role="alert"></p>' +
+        '<button class="btn light" type="submit">Open Spark</button>' +
+        "</form>";
+      document.body.appendChild(o);
+      const logo = document.querySelector(".brand img");
+      if (logo) { const l = logo.cloneNode(); l.style.cssText = "height:44px;width:auto;align-self:flex-start"; o.querySelector("form").prepend(l); }
+      const input = o.querySelector("input"), errEl = o.querySelector(".gateerr"), btn = o.querySelector("button");
+      setTimeout(() => input.focus(), 50);
+      o.querySelector("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        code = input.value.trim();
+        if (!code) { errEl.textContent = "Enter the passcode first."; return; }
+        btn.disabled = true; errEl.textContent = "";
+        try {
+          level = (await call("auth")).level;
+          store.set("spark-code", code);
+          o.remove();
+          resolve();
+        } catch (err) {
+          errEl.textContent = err.code === "not_granted"
+            ? "That passcode didn't work. Check it with your SHINE contact."
+            : "Spark can't be reached right now. Check your connection and try again.";
+        }
+        btn.disabled = false;
+      });
+    });
+  }
+  const ready = (async () => {
+    if (code) {
+      try { level = (await call("auth")).level; return; } catch (e) { if (e.code === "not_granted") store.del("spark-code"); }
+    }
+    await gate();
+  })();
+
+  /* ---------- db: Firestore-style shape over spark-api ---------- */
+  const cache = {}, subs = {}, loading = {};
+  const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  function emit(col, s) {
+    const rows = cache[col] || [];
+    if (s.doc) {
+      const d = rows.find((x) => x.id === s.doc);
+      s.next({ id: s.doc, exists: !!d, data: () => (d ? clone(d.data) : undefined), metadata: { fromCache: false, hasPendingWrites: false } });
+    } else {
+      const docs = rows.map((d) => ({ id: d.id, exists: true, data: () => clone(d.data), metadata: {} }));
+      s.next({ docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } });
+    }
+  }
+  function loadCol(col) {
+    if (loading[col]) return loading[col];
+    loading[col] = call("list", { collection: col })
+      .then((j) => { cache[col] = j.docs || []; (subs[col] || []).forEach((s) => emit(col, s)); })
+      .catch((e) => { (subs[col] || []).forEach((s) => s.err && s.err({ code: e.code, message: e.message })); })
+      .finally(() => { delete loading[col]; });
+    return loading[col];
+  }
+  function subscribe(col, entry) {
+    (subs[col] = subs[col] || []).push(entry);
+    if (cache[col]) emit(col, entry); else loadCol(col);
+    return () => { subs[col] = (subs[col] || []).filter((x) => x !== entry); };
+  }
+  function docRef(path) {
+    const [col, id] = String(path).split("/");
+    return {
+      id, path,
+      async get() { await loadCol(col); const d = (cache[col] || []).find((x) => x.id === id); return { id, exists: !!d, data: () => (d ? clone(d.data) : undefined), metadata: {} }; },
+      async set(data) { await call("set", { collection: col, id, data }); await loadCol(col); },
+      async update(data) { await call("update", { collection: col, id, data }); await loadCol(col); },
+      async delete() { await call("delete", { collection: col, id }); await loadCol(col); },
+      onSnapshot(next, err) { return subscribe(col, { doc: id, next, err }); },
+    };
+  }
+  const db = {
+    doc: docRef,
+    collection(col) {
+      return {
+        path: col,
+        doc: (id) => docRef(col + "/" + id),
+        onSnapshot(next, err) { return subscribe(col, { next, err }); },
+        async get() { await loadCol(col); const docs = (cache[col] || []).map((d) => ({ id: d.id, exists: true, data: () => clone(d.data) })); return { docs, size: docs.length, empty: !docs.length }; },
+      };
+    },
+  };
+  // Pick up other members' changes.
+  setInterval(() => { if (!document.hidden) Object.keys(subs).forEach(loadCol); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) Object.keys(subs).forEach(loadCol); });
+
+  /* ---------- user: anonymous per-browser id; editors hold the editor passcode ---------- */
+  let me = store.get("spark-me");
+  if (!me) { me = "b_" + Math.random().toString(36).slice(2, 12); store.set("spark-me", me); }
+  const user = {
+    id: async () => me,
+    me: async () => ({ id: me, name: "" }),
+    isOwner: () => level === "admin",
+    canEdit: () => level === "admin",
+    can: (n) => (n === "data.write" ? true : null),
+  };
+
+  /* ---------- sample: Claude through the server function ---------- */
+  async function sample(input) {
+    const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "text" });
+    return { text: j.text || "", truncated: false };
+  }
+  sample.json = async function (input) {
+    const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "json" });
+    return j.json;
+  };
+
+  window.claude = {
+    use: async (name) => {
+      await ready;
+      return name === "db" ? db : name === "user" ? user : name === "sample" ? sample : null;
+    },
+  };
+
+  /* ---------- footer: switch passcode (members ↔ editors) ---------- */
+  document.addEventListener("DOMContentLoaded", () => {
+    const f = document.querySelector("footer");
+    if (!f) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "linkbtn"; b.textContent = "Change passcode";
+    b.addEventListener("click", () => { store.del("spark-code"); location.reload(); });
+    f.appendChild(document.createTextNode(" · "));
+    f.appendChild(b);
+  });
+})();
+
+</script>
+<script>
+/* ---------- starter frameworks (configuration, loaded on request) ---------- */
+const STARTER = [
+  { id:"innovation", name:"Innovation matrix", kind:"matrix", scoring:"classify", weight:0, active:true, order:1,
+    description:"Where the idea sits on the core → transformational spectrum. It does not add to the score; it decides which delivery approach fits.",
+    x:{label:"Newness of the solution", help:"1 = already common practice in the sector · 5 = nobody in UK housing is doing this yet"},
+    y:{label:"Newness to the people it serves", help:"1 = existing residents and existing service · 5 = new customer groups, markets or partners"},
+    quadrants:{ll:"Core improvement", lr:"Adjacent: new solution", ul:"Adjacent: new audience", ur:"Transformational"} },
+  { id:"risk", name:"Risk matrix", kind:"matrix", scoring:"risk", weight:25, active:true, order:2,
+    description:"Likelihood × impact on a 5 × 5 grid. Higher risk lowers the overall score and adds stage gates to the plan.",
+    x:{label:"Likelihood of serious problems", help:"1 = rare · 2 = unlikely · 3 = possible · 4 = likely · 5 = almost certain"},
+    y:{label:"Impact if it goes wrong", help:"1 = negligible · 3 = noticeable to residents or regulator · 5 = severe harm, safety or compliance breach"},
+    quadrants:{ll:"Low", lr:"Medium", ul:"Medium", ur:"High"} },
+  { id:"value", name:"Resident & sector value", kind:"scorecard", weight:45, active:true, order:3,
+    description:"How much good the idea could do for residents, for the member organisation and for SHINE as a whole.",
+    criteria:[
+      {key:"resident_impact", label:"Impact on residents", help:"Health, safety, wellbeing, satisfaction or cost of living for tenants", weight:3},
+      {key:"strategic_fit", label:"Fit with strategy & regulation", help:"Consumer standards, Awaab's Law, net zero, corporate plan", weight:2},
+      {key:"evidence", label:"Evidence of need", help:"Complaints, stock condition data, tenant voice, repairs trends", weight:2},
+      {key:"efficiency", label:"Savings or efficiency", help:"Cashable savings, avoided repairs, staff time released", weight:2},
+      {key:"scalable", label:"Scalable across SHINE members", help:"Could other North East providers adopt or share it?", weight:2} ] },
+  { id:"deliver", name:"Deliverability", kind:"scorecard", weight:30, active:true, order:4,
+    description:"How ready the organisation is to start. Inverted criteria score higher when the value is lower.",
+    criteria:[
+      {key:"data_ready", label:"Data & technology readiness", help:"The data, systems and integrations needed already exist", weight:2},
+      {key:"capacity", label:"Team capacity & skills", help:"People with time and the right skills are available", weight:2},
+      {key:"cost", label:"Cost to get started", help:"1 = minimal · 5 = major capital or procurement", weight:2, invert:true},
+      {key:"dependencies", label:"Reliance on partners or suppliers", help:"1 = in-house · 5 = depends on several outside parties", weight:1, invert:true},
+      {key:"speed", label:"Speed to first result", help:"1 = over a year · 5 = something to show within 6 weeks", weight:2} ] }
+];
+const STATUSES = ["Submitted","In discovery","Piloting","In delivery","Delivered","Paused","Stopped"];
+const BUDGETS = ["Under £10k","£10k–£50k","£50k–£250k","Over £250k","Not sure yet"];
+const PTYPES = ["Housing association","Council","Supplier","Technology partner","Sector body","University or research","Funder","Community or charity","SHINE working group","Other"];
+const PRELS = ["SHINE member","SHINE partner","Worked with us","DIN supplier","Recommended","Not yet engaged"];
+const TIMES = ["Under 3 months","3–6 months","6–12 months","Over a year","Not sure yet"];
+const EXAMPLE = { title:"Low-cost humidity sensors to catch damp and mould early",
+  org:"Example Housing Association",
+  problem:"Damp and mould reports have risen 30% in two winters. We usually hear about it only once mould is visible, so repairs are reactive and residents' health is already affected.",
+  idea:"Fit wireless humidity and temperature sensors in 200 homes with a history of condensation. Alerts go to the repairs team and a tenancy officer when readings stay high, so we can visit, advise and fix ventilation before mould appears.",
+  beneficiaries:"Residents in older flats and homes with past damp cases, plus repairs and neighbourhood teams.",
+  budget:"£10k–£50k", timescale:"3–6 months", contact:"" };
+
+/* ---------- state ---------- */
+const S = { db:null, user:null, sample:null, me:null, canEdit:false, ready:false, offline:false,
+  frameworks:[], ideas:[], settings:{applyLearned:true}, gotFw:false, gotIdeas:false,
+  route:"ideas", ideaId:null, step:1, draft:blankDraft(), busy:{}, fb:{}, filter:"All", sort:"newest",
+  fwEdit:null, partners:[], gotPartners:false, pEdit:null, pFilter:"All", pq:"", confirm:null, dirty:false, err:null };
+function blankDraft(){ return {title:"",org:"",problem:"",idea:"",beneficiaries:"",budget:"Not sure yet",timescale:"Not sure yet",contact:"",ratings:{},aiRatings:{},aiRationale:{},example:false}; }
+try{ const d = JSON.parse(localStorage.getItem("shine-draft")||"null"); if(d && typeof d==="object") S.draft = Object.assign(blankDraft(), d); }catch(e){}
+function saveDraft(){ try{ localStorage.setItem("shine-draft", JSON.stringify(S.draft)); }catch(e){} }
+
+/* ---------- helpers ---------- */
+const $ = (s,el=document)=>el.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const K = (fw,k)=>fw.id+"__"+k;
+const uid = ()=> (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36)+Math.random().toString(36).slice(2))).replace(/[^a-z0-9-]/gi,"");
+const fmtDate = t => { try{ return new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } };
+let toastT; function toast(m){ const t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,3200); }
+function activeFw(){ return S.frameworks.filter(f=>f.active!==false).sort((a,b)=>(a.order??99)-(b.order??99)); }
+function keysFor(fw){ return fw.kind==="matrix" ? [K(fw,"x"),K(fw,"y")] : (fw.criteria||[]).map(c=>K(fw,c.key)); }
+function labelFor(key){ for(const fw of S.frameworks){ if(fw.kind==="matrix"){ if(key===K(fw,"x")) return fw.name+": "+fw.x.label; if(key===K(fw,"y")) return fw.name+": "+fw.y.label; } else for(const c of fw.criteria||[]) if(key===K(fw,c.key)) return fw.name+": "+c.label; } return key; }
+
+/* ---------- scoring ---------- */
+const norm = r => (r-1)/4*100;
+function riskBand(p){ return p>=20?["Very high","bad"]:p>=10?["High","bad"]:p>=5?["Medium","warn"]:["Low","good"]; }
+function fwResult(fw, ratings, L){
+  if(fw.kind==="matrix"){
+    const x=ratings[K(fw,"x")], y=ratings[K(fw,"y")];
+    if(x==null||y==null) return null;
+    const p=x*y; let score=null, label, tone="sea";
+    if(fw.scoring==="risk"){ score=100*(1-(p-1)/24); [label,tone]=riskBand(p); label+=" risk ("+p+"/25)"; }
+    else { const q=fw.quadrants||{}; const hx=x>3, hy=y>3; label = hx&&hy?q.ur:hx?q.lr:hy?q.ul:q.ll; if(fw.scoring==="opportunity") score=100*(p-1)/24; tone = hx&&hy?"sun":"sea"; }
+    return {score, label, tone, x, y, p};
+  }
+  let s=0, sw=0, parts=[];
+  for(const c of fw.criteria||[]){ const r=ratings[K(fw,c.key)]; if(r==null) continue; let v=norm(r); if(c.invert) v=100-v; const w=(c.weight||1)*(L?.mult[K(fw,c.key)]??1); s+=w*v; sw+=w; parts.push({c,r,v}); }
+  return sw? {score:s/sw, parts} : null;
+}
+function overall(ratings, L){
+  let s=0, sw=0; const per={};
+  for(const fw of activeFw()){ const r=fwResult(fw, ratings, L); per[fw.id]=r; if(r&&r.score!=null&&(fw.weight||0)>0){ const w=fw.weight*(L?.mult[fw.id]??1); s+=w*r.score; sw+=w; } }
+  return {score: sw? Math.round(s/sw) : null, per};
+}
+function band(score, per){
+  if(score==null) return {name:"Not scored", tone:""};
+  const risk = activeFw().find(f=>f.scoring==="risk"); const rp = risk && per[risk.id] ? per[risk.id].p : 0;
+  let b = score>=70?{name:"Go: start delivery",tone:"good"}:score>=55?{name:"Pilot small",tone:"sea"}:score>=40?{name:"Refine and resubmit",tone:"warn"}:{name:"Park for now",tone:"bad"};
+  if(rp>=20 && score>=55) b={name:"Pilot small (risk capped)", tone:"warn"};
+  return b;
+}
+function innovationLevel(ratings){ const fw=activeFw().find(f=>f.kind==="matrix"&&f.scoring==="classify"); if(!fw) return null; const x=ratings[K(fw,"x")], y=ratings[K(fw,"y")]; return (x==null||y==null)?null:(x+y)/2; }
+function rating(ratings, critKey){ for(const fw of activeFw()) if(fw.kind==="scorecard") for(const c of fw.criteria||[]) if(c.key===critKey) return ratings[K(fw,c.key)]; return null; }
+function methods(ratings, per){
+  const out=[]; const lvl=innovationLevel(ratings);
+  if(lvl!=null && lvl>=3.5) out.push({name:"Design sprint, then Lean Startup MVP", why:"A transformational idea carries big unknowns. A five-day sprint tests the concept with residents, then build–measure–learn cycles prove it before scaling."});
+  else if(lvl!=null && lvl>=2.5) out.push({name:"Scrum pilot in two-week sprints", why:"An adjacent idea needs a small cross-functional team shipping in short cycles, with a sprint review each fortnight."});
+  else out.push({name:"Kanban continuous improvement", why:"A core improvement fits a visible flow of small changes inside the existing service, without a separate project team."});
+  const ri=rating(ratings,"resident_impact"); if(ri==null||ri>=3) out.push({name:"Double Diamond with tenant co-design", why:"Residents are directly affected, so discover and define the problem with them before designing the fix."});
+  const risk=activeFw().find(f=>f.scoring==="risk"); if(risk&&per[risk.id]&&per[risk.id].p>=10) out.push({name:"Stage gates with a risk register (PRINCE2-style controls)", why:"Risk is high, so set go / no-go gates, a named senior owner and a live risk register alongside the agile delivery."});
+  out.push({name:"MoSCoW prioritisation", why:"Agree the must-haves for a minimum viable version up front so the first release stays small."});
+  const sc=rating(ratings,"scalable"); if(sc!=null&&sc>=4) out.push({name:"Share through SHINE", why:"Other North East providers could reuse this. Run it as a SHINE working group and share the playbook and data."});
+  return out;
+}
+
+/* ---------- learning ---------- */
+function pearson(a,b){ const n=a.length; if(n<3) return null; const ma=a.reduce((s,v)=>s+v,0)/n, mb=b.reduce((s,v)=>s+v,0)/n; let sab=0,sa=0,sb=0; for(let i=0;i<n;i++){ sab+=(a[i]-ma)*(b[i]-mb); sa+=(a[i]-ma)**2; sb+=(b[i]-mb)**2; } return (sa&&sb)? sab/Math.sqrt(sa*sb) : null; }
+function learn(){
+  const done = S.ideas.filter(i=>i.outcome && i.outcome.rating);
+  const mult={}, rows=[];
+  for(const fw of activeFw()){
+    const sigs = fw.kind==="scorecard" ? (fw.criteria||[]).map(c=>({key:K(fw,c.key), label:fw.name+": "+c.label, base:c.weight||1, val:i=>{const r=(i.ratings||{})[K(fw,c.key)]; return r==null?null:(c.invert?100-norm(r):norm(r));}}))
+      : (fw.scoring!=="classify" ? [{key:fw.id, label:fw.name+" (whole framework)", base:fw.weight||0, val:i=>{const r=fwResult(fw,i.ratings||{}); return r?r.score:null;}}] : []);
+    for(const s of sigs){
+      const a=[],b=[]; for(const i of done){ const v=s.val(i); if(v!=null){ a.push(v); b.push(i.outcome.rating); } }
+      const r=pearson(a,b), n=a.length, conf=n/(n+6);
+      const m = r==null?1:clamp(1+0.8*r*conf,0.4,1.6);
+      mult[s.key]=m; rows.push({...s, n, r, m, learned:s.base*m});
+    }
+  }
+  const cal={};
+  for(const i of S.ideas){ const ai=i.aiRatings||{}, fr=i.ratings||{}; for(const k in ai){ if(fr[k]==null) continue; (cal[k]=cal[k]||[]).push(fr[k]-ai[k]); } }
+  const calRows = Object.entries(cal).map(([k,d])=>({key:k,label:labelFor(k),n:d.length,bias:d.reduce((s,v)=>s+v,0)/d.length})).sort((a,b)=>Math.abs(b.bias)-Math.abs(a.bias));
+  const lessons = done.filter(i=>i.outcome.lessons).sort((a,b)=>(b.outcome.updatedAt||0)-(a.outcome.updatedAt||0));
+  return {mult, rows, calRows, lessons, nDone:done.length};
+}
+function useL(L){ return S.settings.applyLearned===false ? null : L; }
+const STOP=new Set("the a an and or of to in for on with by at from is are be we our this that it as into their they them can will would could so not but more than when have has its use using new".split(" "));
+const stem = w => w.length>4 && /(ies)$/.test(w) ? w.slice(0,-3)+"y" : w.length>3 && /[^s]s$/.test(w) ? w.slice(0,-1) : w;
+const wordsOf = t => String(t||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)).map(stem);
+function toks(i){ return new Set(wordsOf((i.title||"")+" "+(i.problem||"")+" "+(i.idea||"")+" "+(i.beneficiaries||""))); }
+function similar(idea, n=3){ const A=toks(idea); return S.ideas.filter(o=>o.id!==idea.id).map(o=>{ const B=toks(o); let inter=0; A.forEach(w=>{if(B.has(w))inter++;}); const u=A.size+B.size-inter; return {o, sim:u?inter/u:0}; }).filter(x=>x.sim>0.06).sort((a,b)=>b.sim-a.sim).slice(0,n); }
+
+/* ---------- Claude ---------- */
+function fwSpec(){ return activeFw().map(fw=> fw.kind==="matrix"
+  ? `${fw.name} (2-axis matrix): key "${K(fw,"x")}" = ${fw.x.label} [${fw.x.help}]; key "${K(fw,"y")}" = ${fw.y.label} [${fw.y.help}]`
+  : `${fw.name} (scorecard): `+(fw.criteria||[]).map(c=>`key "${K(fw,c.key)}" = ${c.label}${c.invert?" (higher means worse)":""} [${c.help}]`).join("; ")).join("\n"); }
+function ideaText(d){ return `Title: ${d.title}\nOrganisation: ${d.org}\nProblem: ${d.problem}\nIdea: ${d.idea}\nWho benefits: ${d.beneficiaries}\nBudget: ${d.budget}\nTimescale: ${d.timescale}`; }
+async function suggestScores(){
+  if(!S.sample) return;
+  S.busy.score=true; render();
+  const L=learn(); const cal=L.calRows.filter(r=>r.n>=2&&Math.abs(r.bias)>=0.4).slice(0,8).map(r=>`${r.label}: reviewers moved your score by ${r.bias>0?"+":""}${r.bias.toFixed(1)} on average over ${r.n} ideas`).join("\n");
+  const sims=similar(S.draft).map(({o})=>`- "${o.title}": final ratings ${JSON.stringify(o.ratings||{})}${o.outcome?.rating?`; outcome ${o.outcome.rating}/5`:""}`).join("\n");
+  const prompt = `You score social housing innovation ideas for SHINE (Social Housing Innovation North East), a forum of North East England housing associations and councils.
+Rate the idea on every key below with an integer 1-5, using the scale hints. Be realistic and evidence-based for a UK registered provider.
+
+FRAMEWORKS
+${fwSpec()}
+
+IDEA
+${ideaText(S.draft)}
+${cal?`\nCALIBRATION FROM PAST REVIEWS (adjust for these tendencies)\n${cal}\n`:""}${sims?`\nSIMILAR PAST IDEAS AND HOW REVIEWERS RATED THEM\n${sims}\n`:""}
+Return only JSON: {"ratings":{"<key>":<1-5>,...},"rationale":{"<key>":"<one short sentence>",...}} covering every key.`;
+  try{
+    const res = await S.sample.json(prompt,{modelTier:"default"});
+    const valid=new Set(activeFw().flatMap(keysFor));
+    for(const [k,v] of Object.entries(res?.ratings||{})){ const n=Math.round(Number(v)); if(valid.has(k)&&n>=1&&n<=5){ S.draft.aiRatings[k]=n; S.draft.ratings[k]=n; } }
+    for(const [k,v] of Object.entries(res?.rationale||{})) if(valid.has(k)) S.draft.aiRationale[k]=String(v).slice(0,300);
+    saveDraft(); toast("Claude suggested scores. Adjust any you disagree with.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute, or score by hand.":"Claude could not suggest scores. You can score by hand."); }
+  S.busy.score=false; render();
+}
+function templatePlan(idea, res, ms){
+  const risk=activeFw().find(f=>f.scoring==="risk"); const high = risk&&res.per[risk.id]&&res.per[risk.id].p>=10;
+  return { summary:`A starter plan for "${idea.title}" using ${ms[0].name.toLowerCase()}. Start small, involve residents early and decide at each review whether to continue.`,
+    phases:[
+      {name:"Discover", weeks:"Weeks 1–2", goal:"Understand the problem with evidence and residents", activities:["Pull the data behind the problem (repairs, complaints, stock condition)","Speak to 5–8 residents and frontline staff","Write a one-page problem statement and success measures"], deliverable:"Problem statement and baseline"},
+      {name:"Define & design", weeks:"Weeks 3–4", goal:"Agree the minimum viable version", activities:["Map the current journey","MoSCoW the must-haves","Sketch and test a prototype with residents"], deliverable:"MVP scope and backlog"},
+      {name:"Pilot", weeks:"Weeks 5–12", goal:"Run a small, measurable trial", activities:["Two-week sprints with a review at the end of each","Track the success measures weekly","Keep a risk and issue log"], deliverable:"Pilot results"},
+      {name:"Decide & share", weeks:"Weeks 13–14", goal:"Scale, change or stop", activities:["Review results against the baseline","Go / no-go decision with the sponsor","Share learning with SHINE members"], deliverable:"Decision paper and SHINE write-up"} ],
+    first_two_weeks:["Name a sponsor and a product owner","Book a 90-minute kick-off with the core team","Gather the baseline data","Arrange resident conversations through tenant engagement","Set up a simple board (Planner, Trello or Jira) with the first backlog"],
+    team:[{role:"Sponsor",responsibility:"Owns the outcome and go / no-go decisions"},{role:"Product owner",responsibility:"Prioritises the backlog and speaks for residents"},{role:"Delivery lead",responsibility:"Runs sprints and removes blockers"},{role:"Resident panel",responsibility:"Tests ideas and prototypes"}],
+    success_measures:["Baseline and target agreed for the main problem measure","Resident satisfaction with the change","Cost or time saved per case"],
+    risks: high?[{risk:"High delivery risk from the risk matrix",mitigation:"Add stage gates and a named risk owner"}]:[{risk:"Team capacity is pulled to business-as-usual",mitigation:"Protect time in the sprint plan and agree it with line managers"}],
+    shine_collaboration:"Ask at the next SHINE meeting whether another member has tried this, and offer to share the pilot results." };
+}
+async function makePlan(idea){
+  const L=useL(learn()); const res=overall(idea.ratings||{}, L); const ms=methods(idea.ratings||{}, res.per); const b=band(res.score,res.per);
+  let plan=null, source="template";
+  if(S.sample){
+    const sims=similar(idea).map(({o})=>`- "${o.title}" (${o.status||"Submitted"}${o.outcome?.rating?`, outcome ${o.outcome.rating}/5`:""})${o.outcome?.lessons?`: lessons: ${o.outcome.lessons}`:""}${o.outcome?.planUseful?`; plan was ${o.outcome.planUseful==="yes"?"useful":o.outcome.planUseful==="partly"?"partly useful":"not useful"}`:""}`).join("\n");
+    const mp=matchPartners(idea,5).map(({p})=>`- ${p.name} (${p.type}, ${p.relationship})${p.notes?`: ${p.notes}`:""}`).join("\n");
+    const lessons=learn().lessons.slice(0,5).map(i=>`- ${i.title}: ${i.outcome.lessons}`).join("\n");
+    const scores=activeFw().map(fw=>{const r=res.per[fw.id]; return r?`${fw.name}: ${r.score!=null?Math.round(r.score)+"/100":""} ${r.label||""}`:""}).filter(Boolean).join("\n");
+    const prompt=`You are an experienced UK social housing transformation lead writing a practical "how to get started" plan for a SHINE (Social Housing Innovation North East) member.
+Use the recommended methodologies. Be concrete and specific to UK housing associations (consumer standards, tenant voice, repairs, stock data, Awaab's Law where relevant). Plain English, no jargon without explanation.
+
+IDEA
+${ideaText(idea)}
+
+ASSESSMENT
+Overall ${res.score}/100, recommendation: ${b.name}
+${scores}
+
+RECOMMENDED METHODOLOGIES
+${ms.map(m=>`- ${m.name}: ${m.why}`).join("\n")}
+${sims?`\nSIMILAR PAST IDEAS (learn from these)\n${sims}\n`:""}${lessons?`\nLESSONS FROM DELIVERED SHINE IDEAS\n${lessons}\n`:""}${mp?`\nPARTNERS IN THE SHINE DIRECTORY THAT MATCH (name them in the plan where useful)\n${mp}\n`:""}
+SHINE OneMap (a shared GIS map of 188,000+ homes from 10 North East providers) is available to members: reference it where location, targeting or finding neighbouring stock matters.
+Return only JSON with this shape:
+{"summary":"2-3 sentences","phases":[{"name":"","weeks":"e.g. Weeks 1-2","goal":"","activities":["3-5 items"],"deliverable":""}],"first_two_weeks":["5-7 concrete actions"],"team":[{"role":"","responsibility":""}],"success_measures":["3-5 measurable"],"risks":[{"risk":"","mitigation":""}],"shine_collaboration":"one or two sentences on how SHINE members could help or reuse this"}
+Use 4-5 phases.`;
+    try{ plan=await S.sample.json(prompt,{modelTier:"default"}); if(!plan||!Array.isArray(plan.phases)) throw new Error("shape"); source="claude"; }
+    catch(e){ plan=null; if(e?.code==="rate_limited") toast("Claude is busy, so a template plan was used."); }
+  }
+  if(!plan) plan=templatePlan(idea,res,ms);
+  return {plan:sanitizePlan(plan), planSource:source, methods:ms, planAt:Date.now(), scoreAtPlan:res.score};
+}
+function sanitizePlan(p){ const s=v=>String(v??"").slice(0,600), arr=(a,n=12)=>Array.isArray(a)?a.slice(0,n):[];
+  return { summary:s(p.summary), phases:arr(p.phases,7).map(x=>({name:s(x.name),weeks:s(x.weeks),goal:s(x.goal),activities:arr(x.activities,8).map(s),deliverable:s(x.deliverable)})),
+    first_two_weeks:arr(p.first_two_weeks,10).map(s), team:arr(p.team,8).map(x=>({role:s(x.role),responsibility:s(x.responsibility)})),
+    success_measures:arr(p.success_measures,8).map(s), risks:arr(p.risks,8).map(x=>({risk:s(x.risk),mitigation:s(x.mitigation)})), shine_collaboration:s(p.shine_collaboration) }; }
+
+/* ---------- data actions ---------- */
+async function submitIdea(){
+  const d=S.draft; if(!S.db){ toast("Saving needs you to be signed in to claude.ai."); return; }
+  S.busy.submit=true; render();
+  const id=uid(); const doc={ id, title:d.title.trim(), org:d.org.trim(), problem:d.problem.trim(), idea:d.idea.trim(), beneficiaries:d.beneficiaries.trim(), budget:d.budget, timescale:d.timescale, contact:d.contact.trim(),
+    ratings:{...d.ratings}, aiRatings:{...d.aiRatings}, aiRationale:{...d.aiRationale}, status:"Submitted", createdAt:Date.now(), submittedBy:S.me||null, example:!!d.example };
+  try{
+    const res=overall(doc.ratings, useL(learn())); doc.scoreAtSubmit=res.score;
+    await S.db.doc("ideas/"+id).set(doc);
+    S.draft=blankDraft(); saveDraft(); S.step=1; S.busy.submit=false;
+    location.hash="idea-"+id; toast("Idea saved. Drafting the starter plan…");
+    S.busy["plan-"+id]=true; render();
+    const p=await makePlan(doc); await S.db.doc("ideas/"+id).update(p);
+  }catch(e){ toast("Could not save: "+(e?.message||"try again")); }
+  S.busy.submit=false; delete S.busy["plan-"+id]; render();
+}
+async function regenPlan(id){ const i=S.ideas.find(x=>x.id===id); if(!i) return; S.busy["plan-"+id]=true; render(); try{ const p=await makePlan(i); await S.db.doc("ideas/"+id).update(p); toast("Plan updated"); }catch(e){ toast("Could not update the plan"); } delete S.busy["plan-"+id]; render(); }
+async function saveFeedback(id){ const f=S.fb[id]; if(!f) return; try{ await S.db.doc("ideas/"+id).update({status:f.status, outcome:{rating:f.rating?Number(f.rating):null, planUseful:f.planUseful||null, lessons:(f.lessons||"").trim(), updatedAt:Date.now()}}); delete S.fb[id]; toast("Feedback saved. The app will learn from it."); }catch(e){ toast("Could not save feedback: "+(e?.message||"")); } render(); }
+async function deleteIdea(id){ try{ await S.db.doc("ideas/"+id).delete(); S.confirm=null; location.hash="ideas"; toast("Idea deleted"); }catch(e){ toast("You don't have permission to delete ideas"); } }
+async function loadStarter(){ try{ for(const f of STARTER) await S.db.doc("frameworks/"+f.id).set(f); toast("Starter frameworks loaded"); }catch(e){ toast("Only editors can change frameworks"); } }
+async function saveFw(fw){ try{ await S.db.doc("frameworks/"+fw.id).set(fw); S.fwEdit=null; toast("Framework saved"); }catch(e){ toast("Only editors can change frameworks"); } render(); }
+async function patchFw(id, patch){ try{ await S.db.doc("frameworks/"+id).update(patch); }catch(e){ toast("Only editors can change frameworks"); } }
+async function deleteFw(id){ try{ await S.db.doc("frameworks/"+id).delete(); S.confirm=null; toast("Framework removed"); }catch(e){ toast("Only editors can change frameworks"); } }
+async function setLearned(v){ try{ await S.db.doc("settings/main").set({...S.settings, applyLearned:v}); }catch(e){ toast("Only editors can change this"); } }
+
+/* ---------- views ---------- */
+function matrixSvg(fw, r){
+  const cell=40, ox=34, oy=8, W=ox+cell*5+8, H=oy+cell*5+30; let g="";
+  for(let yy=1;yy<=5;yy++) for(let xx=1;xx<=5;xx++){
+    let fill;
+    if(fw.scoring==="risk"){ const p=xx*yy; fill= p>=10?"var(--bad-soft)":p>=5?"var(--warn-soft)":"var(--good-soft)"; }
+    else { fill = (xx>3&&yy>3)?"var(--sun-soft)":(xx>3||yy>3)?"var(--sea-soft)":"var(--surface-2)"; }
+    g+=`<rect x="${ox+(xx-1)*cell}" y="${oy+(5-yy)*cell}" width="${cell-2}" height="${cell-2}" rx="4" fill="${fill}"/>`;
+  }
+  for(let i=1;i<=5;i++){ g+=`<text x="${ox+(i-1)*cell+cell/2-1}" y="${oy+cell*5+12}" text-anchor="middle">${i}</text><text x="${ox-8}" y="${oy+(5-i)*cell+cell/2+3}" text-anchor="end">${i}</text>`; }
+  g+=`<text x="${ox+cell*2.5}" y="${H-2}" text-anchor="middle">${esc(fw.x.label)} →</text>`;
+  g+=`<text transform="translate(10 ${oy+cell*2.5}) rotate(-90)" text-anchor="middle">${esc(fw.y.label)} →</text>`;
+  if(r){ g+=`<circle cx="${ox+(r.x-1)*cell+cell/2-1}" cy="${oy+(5-r.y)*cell+cell/2-1}" r="11" fill="var(--ink)"/><circle cx="${ox+(r.x-1)*cell+cell/2-1}" cy="${oy+(5-r.y)*cell+cell/2-1}" r="4.5" fill="var(--bg)"/>`; }
+  return `<svg class="mx" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(fw.name)}: ${r?`${esc(fw.x.label)} ${r.x}, ${esc(fw.y.label)} ${r.y}`:"not scored"}">${g}</svg>`;
+}
+function fwPanel(fw, r, L){
+  let body="";
+  if(fw.kind==="matrix") body = `<div class="row" style="align-items:flex-start;gap:18px">${matrixSvg(fw,r)}<div class="stack" style="gap:8px;min-width:0;flex:1 1 160px">${r?`<span class="chip ${r.tone}">${esc(r.label)}</span>`:`<span class="muted">Not scored</span>`}${r?`<div class="small muted">${esc(fw.x.label)}: <b>${r.x}</b><br>${esc(fw.y.label)}: <b>${r.y}</b></div>`:""}<p class="small muted">${esc(fw.description||"")}</p></div></div>`;
+  else body = (r? r.parts.map(p=>`<div class="crow"><span>${esc(p.c.label)}${p.c.invert?' <span class="muted small">(lower is better)</span>':""}</span><div class="bar"><i style="width:${Math.round(p.v)}%"></i></div><span class="v">${p.r}</span></div>`).join("") : `<p class="muted">Not scored</p>`);
+  const sc = r&&r.score!=null ? `<span class="scorepill"><b>${Math.round(r.score)}</b><span class="muted">/100</span></span>` : (fw.scoring==="classify"?`<span class="chip">Shapes the method</span>`:"");
+  return `<section class="panel stack" style="gap:12px"><div class="row between"><div><div class="eyebrow">${fw.kind==="matrix"?"Matrix":"Scorecard"} · weight ${fw.weight||0}</div><h3>${esc(fw.name)}</h3></div>${sc}</div>${body}</section>`;
+}
+function vIdeas(){
+  const L=useL(learn());
+  if(!S.gotIdeas) return loadingView("Loading ideas");
+  const items=S.ideas.map(i=>({i, res:overall(i.ratings||{},L)}));
+  let list=items.filter(x=>S.filter==="All"||(x.i.status||"Submitted")===S.filter);
+  list.sort((a,b)=> S.sort==="score" ? (b.res.score??-1)-(a.res.score??-1) : (b.i.createdAt||0)-(a.i.createdAt||0));
+  const scored=items.filter(x=>x.res.score!=null), avg=scored.length?Math.round(scored.reduce((s,x)=>s+x.res.score,0)/scored.length):"–";
+  const live=items.filter(x=>["Piloting","In delivery"].includes(x.i.status)).length, fbk=items.filter(x=>x.i.outcome?.rating).length;
+  const head=`<section class="heroband"><div class="stack" style="gap:16px;position:relative;min-width:0"><div class="eyebrow">Spark · Working together to innovate in social housing</div><h1><span class="foil">Every good idea</span><br>deserves a start.</h1><p>Share an idea from your organisation. Spark scores it against SHINE's frameworks, connects you with members who've tried it, and gives you a practical plan for the first weeks.</p><div class="row"><a class="btn light" href="#submit">Submit an idea</a><button class="btn outline" data-a="example">Try an example</button></div></div>
+  <div class="herostats"><div><b>${S.ideas.length}</b><span>Ideas</span></div><div><b>${S.partners.length}</b><span>Partners</span></div><div><b>${S.ideas.filter(i=>["Piloting","In delivery"].includes(i.status)).length}</b><span>In progress</span></div><div><b>${S.ideas.filter(i=>i.outcome?.rating).length}</b><span>Outcomes</span></div></div></section>`;
+  if(!S.ideas.length) return head+fwNotice()+`<div class="empty"><h2>No ideas yet</h2><p class="lede">Submitted ideas appear here with their score, recommendation and status. Start with your own, or load an example to see how scoring and planning work.</p><div class="row"><a class="btn primary" href="#submit">Submit an idea</a><button class="btn" data-a="example">Try an example idea</button></div></div>`;
+  return head+fwNotice()+oneMapPanel(false)+`<div class="row between"><div class="row"><label class="small muted" for="flt">Status</label><select id="flt" style="width:auto">${["All",...STATUSES].map(s=>`<option ${s===S.filter?"selected":""}>${s}</option>`).join("")}</select></div>
+  <div class="seg" role="group" aria-label="Sort"><button data-a="sort" data-v="newest" aria-pressed="${S.sort==="newest"}">Newest</button><button data-a="sort" data-v="score" aria-pressed="${S.sort==="score"}">Highest score</button></div></div>
+  <div class="grid">${list.map(({i,res})=>{const b=band(res.score,res.per); return `<a class="card" href="#idea-${esc(i.id)}"><div class="cardtop"><h3>${esc(i.title)}</h3>${ring(res.score,52,5)}</div><div class="meta"><span>${esc(i.org||"Unnamed organisation")}</span><span>·</span><span>${fmtDate(i.createdAt)}</span>${i.example?'<span class="chip sun">Example</span>':""}</div><div class="row" style="margin-top:auto"><span class="chip ${b.tone}">${esc(b.name)}</span><span class="chip">${esc(i.status||"Submitted")}</span></div></a>`;}).join("")||`<p class="muted">No ideas with this status.</p>`}</div>`;
+}
+function fwNotice(){ if(S.gotFw && !S.frameworks.length) return `<div class="banner row between"><span>No scoring frameworks are set up yet.</span>${S.canEdit?`<button class="btn primary" data-a="starter">Load starter frameworks</button>`:`<span class="muted small">Ask an editor to add frameworks.</span>`}</div>`; return ""; }
+function loadingView(t){ return S.offline? `<div class="empty"><h2>Spark can't be reached right now</h2><p class="lede">Check your connection and refresh the page. If it keeps happening, let your SHINE contact know.</p></div>` : `<p class="muted row small"><span class="spin"></span> ${esc(t)}…</p><div class="skel" aria-hidden="true"><div></div><div></div><div></div></div>`; }
+function vSubmit(){
+  const d=S.draft; const steps=`<ol class="stepper" aria-label="Progress">${["Describe","Score","Review & submit"].map((l,ix)=>{ const n=ix+1, st=n<S.step?"done":n===S.step?"on":""; return `<li class="${st}" ${n===S.step?'aria-current="step"':""}><span class="dot">${n<S.step?"✓":n}</span><span class="lbl">${l}</span></li>`; }).join("")}</ol>`;
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Submit an idea</div><h1>Tell us about your idea</h1><p class="lede">Describe the problem and the idea in plain English. You'll score it against the SHINE frameworks next, with help from Claude if you want it.</p></div>${steps}`;
+  if(S.step===1) return head+`<form class="panel stack" id="f1" novalidate>
+    ${d.example?`<div class="banner small">This is example text to show how the app works. Edit it or <button type="button" class="btn ghost" data-a="clear">clear the form</button>.</div>`:""}
+    <div class="form2"><label class="f" for="d-title">Idea title<input id="d-title" type="text" data-d="title" value="${esc(d.title)}" required placeholder="e.g. Shared repairs scheduling across members"></label>
+    <label class="f" for="d-org">Your organisation<input id="d-org" type="text" data-d="org" value="${esc(d.org)}" placeholder="Housing association or council"></label></div>
+    <label class="f" for="d-problem">What problem does it solve?<span class="hint">Who is affected, how often, and what evidence you have</span><textarea id="d-problem" data-d="problem">${esc(d.problem)}</textarea></label>
+    <label class="f" for="d-idea">What's the idea?<textarea id="d-idea" data-d="idea">${esc(d.idea)}</textarea></label>
+    <label class="f" for="d-ben">Who benefits?<input id="d-ben" type="text" data-d="beneficiaries" value="${esc(d.beneficiaries)}"></label>
+    <div class="form2"><label class="f" for="d-budget">Rough budget<select id="d-budget" data-d="budget">${BUDGETS.map(b=>`<option ${b===d.budget?"selected":""}>${b}</option>`).join("")}</select></label>
+    <label class="f" for="d-time">Timescale<select id="d-time" data-d="timescale">${TIMES.map(b=>`<option ${b===d.timescale?"selected":""}>${b}</option>`).join("")}</select></label></div>
+    <label class="f" for="d-contact">Contact name or email <span class="hint">Optional, so other members can follow up</span><input id="d-contact" type="text" data-d="contact" value="${esc(d.contact)}"></label>
+    <div class="row between"><button type="button" class="btn ghost" data-a="example">Fill with an example</button><button class="btn primary" type="submit">Next: score it</button></div></form>`;
+  const fws=activeFw();
+  if(!fws.length) return head+fwNotice();
+  const res=overall(d.ratings, useL(learn()));
+  if(S.step===2) return head+`<div class="panel row between"><div class="stack" style="gap:4px;min-width:0;flex:1 1 280px"><h3>${esc(d.title||"Untitled idea")}</h3><p class="small muted">Rate each item from 1 to 5. A silver underline marks Claude's suggestion.</p></div>
+    ${S.sample?`<button class="btn sea" data-a="suggest" ${S.busy.score?"disabled":""}>${S.busy.score?'<span class="spin"></span> Claude is reading your idea…':"Ask Claude to suggest scores"}</button>`:`<span class="small muted">Claude suggestions are unavailable in this view.</span>`}</div>
+    ${fws.map(fw=>`<section class="panel"><div class="eyebrow">${fw.kind==="matrix"?"Matrix":"Scorecard"}</div><h3>${esc(fw.name)}</h3><p class="small muted" style="margin:4px 0 6px">${esc(fw.description||"")}</p>
+      ${(fw.kind==="matrix"?[{k:K(fw,"x"),label:fw.x.label,help:fw.x.help},{k:K(fw,"y"),label:fw.y.label,help:fw.y.help}]:(fw.criteria||[]).map(c=>({k:K(fw,c.key),label:c.label,help:c.help,invert:c.invert}))).map(c=>rateRow(c,d)).join("")}</section>`).join("")}
+    <div class="row between"><button class="btn" data-a="step" data-v="1">Back</button><div class="row"><span class="muted small" id="livescore">Score so far: <b>${res.score??"–"}</b>/100</span><button class="btn primary" data-a="step" data-v="3">Next: review</button></div></div>`;
+  const missing=fws.flatMap(keysFor).filter(k=>d.ratings[k]==null).length; const b=band(res.score,res.per);
+  return head+`<div class="hero"><div class="stack" style="gap:8px"><h2>${esc(d.title||"Untitled idea")}</h2><p class="muted">${esc(d.org)}</p><p class="lede">${esc(d.idea)}</p></div>
+    <div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span></div></div></div>
+    ${missing?`<div class="banner">${missing} item${missing>1?"s are":" is"} not scored yet. Unscored items are left out of the score.</div>`:""}
+    <div class="fwgrid">${fws.map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
+    <div class="panel stack"><h3>Suggested way of working</h3>${methods(d.ratings,res.per).map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
+    <div class="row between"><button class="btn" data-a="step" data-v="2">Back to scoring</button><button class="btn primary" data-a="submit" ${S.busy.submit||!d.title.trim()?"disabled":""}>${S.busy.submit?'<span class="spin"></span> Saving…':"Submit and build my plan"}</button></div>`;
+}
+function rateRow(c,d){ const v=d.ratings[c.k], ai=d.aiRatings[c.k], why=d.aiRationale[c.k];
+  return `<div class="crit"><div class="stack" style="gap:2px;min-width:0"><b>${esc(c.label)}${c.invert?' <span class="muted small">(higher is worse)</span>':""}</b><span class="small muted">${esc(c.help||"")}</span>${why?`<span class="why">Claude: ${esc(why)}</span>`:""}</div>
+  <div><div class="rate" role="group" aria-label="${esc(c.label)}">${[1,2,3,4,5].map(n=>`<button type="button" data-a="rate" data-k="${esc(c.k)}" data-v="${n}" aria-pressed="${v===n}" class="${ai===n?"ai":""}">${n}</button>`).join("")}</div><div class="ratehint" aria-hidden="true"><span>Low</span><span>High</span></div></div></div>`; }
+function vIdea(id){
+  if(!S.gotIdeas) return loadingView("Loading idea");
+  const i=S.ideas.find(x=>x.id===id); if(!i) return `<div class="empty"><h2>Idea not found</h2><p class="lede">It may have been deleted.</p><a class="btn" href="#ideas">Back to ideas</a></div>`;
+  const L=useL(learn()); const res=overall(i.ratings||{},L); const b=band(res.score,res.per); const ms=i.methods||methods(i.ratings||{},res.per);
+  const sims=similar(i); const busy=S.busy["plan-"+id];
+  const f=S.fb[id]||{status:i.status||"Submitted", rating:i.outcome?.rating||"", planUseful:i.outcome?.planUseful||"", lessons:i.outcome?.lessons||""};
+  const p=i.plan;
+  return `<a class="btn ghost" href="#ideas" style="align-self:flex-start">← All ideas</a>
+  <div class="hero"><div class="stack" style="gap:10px;min-width:0"><div class="row"><span class="chip">${esc(i.status||"Submitted")}</span>${i.example?'<span class="chip sun">Example</span>':""}<span class="small muted">${esc(i.org||"")} · ${fmtDate(i.createdAt)}${i.contact?` · Contact: ${esc(i.contact)}`:""}</span></div><h1>${esc(i.title)}</h1>
+   <div class="form2"><div><div class="eyebrow">Problem</div><p>${esc(i.problem)}</p></div><div><div class="eyebrow">Idea</div><p>${esc(i.idea)}</p></div></div>
+   <div class="row small muted"><span>Who benefits: ${esc(i.beneficiaries||"–")}</span><span>Budget: ${esc(i.budget)}</span><span>Timescale: ${esc(i.timescale)}</span></div></div>
+   <div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span>${i.scoreAtSubmit!=null&&i.scoreAtSubmit!==res.score?`<p class="small" style="margin-top:8px;opacity:.75">${i.scoreAtSubmit} when submitted. Changed as frameworks and learning updated.</p>`:""}</div></div></div>
+  <div class="fwgrid">${activeFw().map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
+  <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Claude":"Template plan"}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
+   <div class="panel stack"><h3>Way of working</h3>${ms.map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
+   ${p?`<p class="lede">${esc(p.summary)}</p>
+   <div class="phases">${p.phases.map(ph=>`<div class="phase"><div><div class="wk">${esc(ph.weeks)}</div><b>${esc(ph.name)}</b></div><div class="stack" style="gap:6px;min-width:0"><p>${esc(ph.goal)}</p><ul>${ph.activities.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>${ph.deliverable?`<p class="small muted">Deliverable: ${esc(ph.deliverable)}</p>`:""}</div></div>`).join("")}</div>
+   <div class="fwgrid"><div class="panel"><h3>Your first two weeks</h3><ul>${p.first_two_weeks.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>
+   <div class="panel"><h3>Team</h3><ul>${p.team.map(t=>`<li><b>${esc(t.role)}</b>: ${esc(t.responsibility)}</li>`).join("")}</ul></div>
+   <div class="panel"><h3>Measures of success</h3><ul>${p.success_measures.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>
+   <div class="panel"><h3>Risks to manage</h3><ul>${p.risks.map(r=>`<li><b>${esc(r.risk)}</b>: ${esc(r.mitigation)}</li>`).join("")}</ul></div></div>
+   ${p.shine_collaboration?`<div class="banner"><b>Working with SHINE:</b> ${esc(p.shine_collaboration)}</div>`:""}`:(busy?`<p class="muted row"><span class="spin"></span> Claude is drafting the plan from the scores, methods and past ideas…</p>`:`<p class="muted">No plan yet.</p>`)}
+  </section>
+  ${helpSection(i)}
+  <section class="panel stack" id="fb"><div><div class="eyebrow">Teach the app</div><h3>Progress and outcome</h3><p class="small muted">Update this as the project moves. Outcomes recalibrate the scoring weights, and lessons feed into future plans.</p></div>
+   <div class="form2"><label class="f" for="fb-status">Status<select id="fb-status" data-fb="status">${STATUSES.map(s=>`<option ${s===f.status?"selected":""}>${s}</option>`).join("")}</select></label>
+   <label class="f" for="fb-rating">How well did it turn out?<select id="fb-rating" data-fb="rating"><option value="">Too early to say</option>${[["1","1 · Poor"],["2","2 · Below hopes"],["3","3 · As expected"],["4","4 · Good"],["5","5 · Excellent"]].map(([v,t])=>`<option value="${v}" ${String(f.rating)===v?"selected":""}>${t}</option>`).join("")}</select></label></div>
+   <label class="f" for="fb-useful">Was the starter plan useful?<select id="fb-useful" data-fb="planUseful"><option value="">Not used yet</option>${[["yes","Yes"],["partly","Partly"],["no","No"]].map(([v,t])=>`<option value="${v}" ${f.planUseful===v?"selected":""}>${t}</option>`).join("")}</select></label>
+   <label class="f" for="fb-lessons">Lessons learned<textarea id="fb-lessons" data-fb="lessons" placeholder="What worked, what you'd do differently, what other members should know">${esc(f.lessons)}</textarea></label>
+   <div class="row between">${S.canEdit?(S.confirm===id?`<span class="row"><span class="small">Delete this idea for everyone?</span><button class="btn danger" data-a="del" data-id="${esc(id)}">Delete</button><button class="btn ghost" data-a="noconfirm">Keep it</button></span>`:`<button class="btn ghost" data-a="confirm" data-id="${esc(id)}">Delete idea</button>`):"<span></span>"}<button class="btn primary" data-a="fbsave" data-id="${esc(id)}">Save update</button></div></section>`;
+}
+function vFrameworks(){
+  if(!S.gotFw) return loadingView("Loading frameworks");
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Frameworks</div><h1>How ideas are assessed</h1><p class="lede">Each framework is a scorecard of weighted criteria or a two-axis matrix. Weights set how much each framework counts towards the overall score. ${S.canEdit?"":"Only editors can change frameworks."}</p></div>`;
+  if(S.fwEdit) return head+fwEditor();
+  return head+fwNotice()+`<div class="stack">${S.frameworks.slice().sort((a,b)=>(a.order??99)-(b.order??99)).map(fw=>`<section class="panel stack" style="gap:10px">
+    <div class="row between"><div><div class="eyebrow">${fw.kind==="matrix"?`Matrix · ${fw.scoring==="risk"?"lower is better":fw.scoring==="opportunity"?"higher is better":"classifies only"}`:"Scorecard"}</div><h3>${esc(fw.name)}</h3></div>
+    <div class="row">${fw.active===false?'<span class="chip">Switched off</span>':'<span class="chip good">In use</span>'}${fw.scoring!=="classify"?`<label class="small row" for="w-${esc(fw.id)}" style="gap:6px">Weight <input id="w-${esc(fw.id)}" type="number" min="0" max="100" step="5" value="${fw.weight||0}" data-fww="${esc(fw.id)}" style="width:80px" ${S.canEdit?"":"disabled"}></label>`:""}</div></div>
+    <p class="muted">${esc(fw.description||"")}</p>
+    ${fw.kind==="matrix"?`<div class="small"><b>Across:</b> ${esc(fw.x.label)} <span class="muted">(${esc(fw.x.help)})</span><br><b>Up:</b> ${esc(fw.y.label)} <span class="muted">(${esc(fw.y.help)})</span></div>`
+      :`<div class="tblwrap"><table><thead><tr><th>Criterion</th><th>What it means</th><th class="num">Weight</th></tr></thead><tbody>${(fw.criteria||[]).map(c=>`<tr><td><b>${esc(c.label)}</b>${c.invert?' <span class="chip">inverted</span>':""}</td><td class="muted">${esc(c.help)}</td><td class="num">${c.weight}</td></tr>`).join("")}</tbody></table></div>`}
+    ${S.canEdit?`<div class="row"><button class="btn" data-a="fwedit" data-id="${esc(fw.id)}">Edit</button><button class="btn" data-a="fwtoggle" data-id="${esc(fw.id)}">${fw.active===false?"Switch on":"Switch off"}</button>${S.confirm==="fw-"+fw.id?`<span class="small">Remove for everyone?</span><button class="btn danger" data-a="fwdel" data-id="${esc(fw.id)}">Remove</button><button class="btn ghost" data-a="noconfirm">Keep</button>`:`<button class="btn ghost" data-a="confirm" data-id="fw-${esc(fw.id)}">Remove</button>`}</div>`:""}
+  </section>`).join("")}</div>${S.canEdit?`<div class="row"><button class="btn primary" data-a="fwnew" data-v="scorecard">Add a scorecard</button><button class="btn" data-a="fwnew" data-v="matrix">Add a matrix</button></div>`:""}`;
+}
+function fwEditor(){ const f=S.fwEdit;
+  return `<form class="panel stack" id="fwform"><h2>${f._new?"New":"Edit"} ${f.kind==="matrix"?"matrix":"scorecard"}</h2>
+   <div class="form2"><label class="f" for="fe-name">Name<input id="fe-name" type="text" data-fe="name" value="${esc(f.name)}" required></label>
+   <label class="f" for="fe-weight">Weight in the overall score<input id="fe-weight" type="number" min="0" max="100" data-fe="weight" value="${f.weight??20}"></label></div>
+   <label class="f" for="fe-desc">Description<input id="fe-desc" type="text" data-fe="description" value="${esc(f.description||"")}"></label>
+   ${f.kind==="matrix"?`<label class="f" for="fe-scoring">How it scores<select id="fe-scoring" data-fe="scoring"><option value="risk" ${f.scoring==="risk"?"selected":""}>Lower is better (like risk)</option><option value="opportunity" ${f.scoring==="opportunity"?"selected":""}>Higher is better (like opportunity)</option><option value="classify" ${f.scoring==="classify"?"selected":""}>Classifies only, no score</option></select></label>
+     <div class="form2"><label class="f" for="fe-xl">Horizontal axis<input id="fe-xl" type="text" data-fe="x.label" value="${esc(f.x.label)}"></label><label class="f" for="fe-xh">Scale hint<input id="fe-xh" type="text" data-fe="x.help" value="${esc(f.x.help)}"></label>
+     <label class="f" for="fe-yl">Vertical axis<input id="fe-yl" type="text" data-fe="y.label" value="${esc(f.y.label)}"></label><label class="f" for="fe-yh">Scale hint<input id="fe-yh" type="text" data-fe="y.help" value="${esc(f.y.help)}"></label></div>
+     <div class="form2">${[["ll","Low / low"],["lr","High across, low up"],["ul","Low across, high up"],["ur","High / high"]].map(([k,t])=>`<label class="f" for="fe-q${k}">${t} quadrant<input id="fe-q${k}" type="text" data-fe="quadrants.${k}" value="${esc(f.quadrants?.[k]||"")}"></label>`).join("")}</div>`
+   :`<div class="stack" style="gap:8px"><b>Criteria</b>${f.criteria.map((c,ix)=>`<div class="critedit"><input id="fc-l${ix}" type="text" aria-label="Criterion name" placeholder="Criterion" data-fc="${ix}.label" value="${esc(c.label)}"><input id="fc-h${ix}" type="text" aria-label="What it means" placeholder="What a 5 looks like" data-fc="${ix}.help" value="${esc(c.help||"")}"><input id="fc-w${ix}" type="number" min="0" max="10" aria-label="Weight" data-fc="${ix}.weight" value="${c.weight??1}"><label class="small row" style="gap:4px" for="fc-i${ix}"><input id="fc-i${ix}" type="checkbox" data-fc="${ix}.invert" ${c.invert?"checked":""}> Higher is worse</label><button type="button" class="btn ghost" data-a="critdel" data-v="${ix}" aria-label="Remove criterion">Remove</button></div>`).join("")}<button type="button" class="btn" data-a="critadd" style="align-self:flex-start">Add criterion</button></div>`}
+   <div class="row between"><button type="button" class="btn ghost" data-a="fwcancel">Cancel</button><button class="btn primary" type="submit">Save framework</button></div></form>`; }
+/* ---------- score ring ---------- */
+function ring(score,size=56,stroke=6,onDark=false){ const r=(size-stroke)/2, c=+(2*Math.PI*r).toFixed(2), v=score==null?0:clamp(score,0,100), off=+(c*(1-v/100)).toFixed(2);
+  return `<span class="ringwrap"><svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="Score ${score??"not scored"} out of 100" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${onDark?"rgba(255,255,255,.14)":"var(--ring-track)"}" stroke-width="${stroke}"/><circle class="v" cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${onDark?"url(#silver)":"var(--ink-soft)"}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="--c:${c}"/></svg><span class="rn" style="font-size:${Math.round(size*.3)}px;${onDark?"color:#FFFFFF":""}">${score??"–"}</span></span>`; }
+
+/* ---------- OneMap ---------- */
+const ONEMAP="https://weareshine.net/onemap/";
+function oneMapPanel(compact){ return `<section class="onemap"><div class="stack" style="gap:6px;min-width:0;flex:1 1 300px"><div class="eyebrow" style="color:inherit;opacity:.7">SHINE OneMap</div><h3>${compact?"See where this could work":"Shared map of member homes"}</h3><p class="small" style="opacity:.85">OneMap is SHINE's shared GIS map: over 188,000 homes from 10 housing providers across 19 local authority areas. ${compact?"Use it to choose where to pilot, find members with homes nearby, and target investment together.":"Members use it to spot joint working, target investment and make better decisions."}</p></div><a class="btn onbtn" href="${ONEMAP}" target="_blank" rel="noopener">Open OneMap ↗</a></section>`; }
+
+/* ---------- partners & connections ---------- */
+function ptoks(p){ return new Set(wordsOf((p.tags||[]).join(" ")+" "+(p.notes||"")+" "+(p.name||""))); }
+function matchPartners(idea,n=6){
+  const A=toks(idea); const txt=" "+[idea.title,idea.problem,idea.idea,idea.beneficiaries].join(" ").toLowerCase().replace(/[^a-z0-9 ]/g," ")+" ";
+  return S.partners.map(p=>{ const hits=[]; for(const t of (p.tags||[])){ const tl=String(t).toLowerCase().replace(/[^a-z0-9 ]/g," ").trim(); if(!tl) continue; const words=wordsOf(tl); if(txt.includes(" "+tl+" ") || (words.length && words.every(w=>A.has(w)))) hits.push(t); }
+    const B=ptoks(p); let inter=0; A.forEach(w=>{ if(B.has(w)) inter++; });
+    const score=hits.length*3+inter+(p.relationship==="Worked with us"?0.6:0)+(String(p.relationship||"").startsWith("SHINE")?0.3:0);
+    return {p,hits,score}; }).filter(x=>x.hits.length||x.score>=2).sort((a,b)=>b.score-a.score).slice(0,n);
+}
+const relTone = r => r==="Worked with us"?"good":r==="DIN supplier"?"sun":String(r||"").startsWith("SHINE")?"sea":"";
+const safeUrl = u => { u=String(u||"").trim(); if(!u) return ""; if(!/^https?:\/\//i.test(u)) u="https://"+u; try{ return new URL(u).href; }catch(e){ return ""; } };
+function partnerLine(p,hits){ return `<div class="stack" style="gap:2px"><div class="row" style="gap:8px"><b>${esc(p.name)}</b><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div><div class="small muted">${esc(p.type||"")}${hits&&hits.length?` · matches ${hits.map(esc).join(", ")}`:""}</div>${p.contactName||p.contactRole?`<div class="small">Contact: ${esc([p.contactName,p.contactRole].filter(Boolean).join(", "))}${p.contactInfo?` · ${esc(p.contactInfo)}`:""}</div>`:""}</div>`; }
+function helpSection(i){
+  const sims=similar(i), mp=matchPartners(i), busy=S.busy["conn-"+i.id], conn=Array.isArray(i.connections)?i.connections:[];
+  return `<section class="stack"><div><div class="eyebrow">Get connected</div><h2>Who could help</h2><p class="small muted">Members who have tried something similar, partners from the SHINE directory, and other organisations across the sector.</p></div>
+  ${oneMapPanel(true)}
+  <div class="fwgrid"><div class="panel stack" style="gap:12px"><h3>Members who've tried something similar</h3>${sims.length?sims.map(({o})=>`<div><a href="#idea-${esc(o.id)}"><b>${esc(o.title)}</b></a><div class="small muted">${esc(o.org||"Unnamed organisation")} · ${esc(o.status||"Submitted")}${o.outcome?.rating?` · outcome ${o.outcome.rating}/5`:""}${o.contact?` · Contact: ${esc(o.contact)}`:""}</div></div>`).join(""):`<p class="muted small">No similar ideas in Spark yet. Matches appear here as more members submit.</p>`}</div>
+  <div class="panel stack" style="gap:12px"><h3>From the partner directory</h3>${mp.length?mp.map(({p,hits})=>partnerLine(p,hits)).join(""):`<p class="muted small">No directory matches yet. <a href="#partners">Add partners</a> with expertise tags so they show up here.</p>`}</div></div>
+  <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Other organisations to approach</h3><p class="small muted">Suggested by Claude from public knowledge of the sector. Check each one before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Looking across the sector…':conn.length?"Suggest again":"Suggest organisations"}</button>`:""}</div>
+  ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>Why them</th><th>Who to ask for</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${esc(c.why)}${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}</td><td>${esc(c.contact_role)}</td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Ask Claude for housing associations, suppliers, researchers and funders that have worked on similar projects.</p>`)}</div></section>`;
+}
+async function askConnections(id){
+  const i=S.ideas.find(x=>x.id===id); if(!i||!S.sample) return; S.busy["conn-"+id]=true; render();
+  const known=S.partners.map(p=>p.name).join("; ");
+  const prompt=`You help SHINE (Social Housing Innovation North East), a forum of North East England housing associations and councils. A member wants to start the project below and is looking for organisations to learn from or work with.
+
+IDEA
+${ideaText(i)}
+
+ALREADY IN OUR PARTNER DIRECTORY (do not repeat these): ${known||"none"}
+
+Start from the Disruptive Innovators Network (DIN, disruptiveinnovatorsnetwork.co.uk): its supplier list, DINLab trials and member housing associations that have tested similar technology. Then add others. Suggest up to 8 organisations: UK housing associations or councils publicly known for similar work, sector bodies, specialist suppliers, universities or funders. Favour the North East where relevant, but include national leaders. Only name organisations you are confident exist and are relevant. Never name individual people: give the job role to ask for instead. If you are not sure an organisation has done this exact work, say "may have" in the reason.
+Return only JSON: {"suggestions":[{"name":"","type":"one of: ${PTYPES.join(", ")}","why":"one sentence on their relevant work","contact_role":"e.g. Head of Asset Management","how_to_connect":"e.g. through SHINE, the NHF, a named conference or LinkedIn"}]}`;
+  try{ const r=await S.sample.json(prompt,{modelTier:"default"});
+    const sug=(Array.isArray(r?.suggestions)?r.suggestions:[]).slice(0,10).map(c=>({name:String(c.name||"").slice(0,120),type:PTYPES.includes(c.type)?c.type:"Other",why:String(c.why||"").slice(0,400),contact_role:String(c.contact_role||"").slice(0,120),how_to_connect:String(c.how_to_connect||"").slice(0,200)})).filter(c=>c.name);
+    await S.db.doc("ideas/"+id).update({connections:sug, connectionsAt:Date.now()});
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not suggest organisations this time."); }
+  delete S.busy["conn-"+id]; render();
+}
+async function addSuggested(id,ix){ const i=S.ideas.find(x=>x.id===id); const c=i?.connections?.[ix]; if(!c) return;
+  const pid="p-"+uid().slice(0,12);
+  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:c.why,contactName:"",contactRole:c.contact_role,contactInfo:"",website:"",source:"Suggested by Claude, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); toast("Added to the partner directory"); }
+  catch(e){ toast("Could not add: "+(e?.message||"")); } }
+async function savePartner(){ const f=S.pEdit; if(!f.name?.trim()){ toast("Give the organisation a name"); return; }
+  const id=f.id||("p-"+uid().slice(0,12));
+  const doc={id,name:f.name.trim(),type:f.type||"Other",relationship:f.relationship||"Recommended",tags:String(f.tagsText||"").split(",").map(t=>t.trim()).filter(Boolean).slice(0,20),notes:(f.notes||"").trim(),contactName:(f.contactName||"").trim(),contactRole:(f.contactRole||"").trim(),contactInfo:(f.contactInfo||"").trim(),website:(f.website||"").trim(),source:f.source||"Added by a member",createdAt:f.createdAt||Date.now(),updatedAt:Date.now(),addedBy:f.addedBy||S.me||null};
+  try{ await S.db.doc("partners/"+id).set(doc); S.pEdit=null; toast("Partner saved"); }catch(e){ toast("Could not save: "+(e?.message||"")); } render(); }
+async function deletePartner(id){ try{ await S.db.doc("partners/"+id).delete(); S.confirm=null; toast("Partner removed"); }catch(e){ toast("You don't have permission to remove partners"); } }
+function vPartners(){
+  if(!S.gotPartners) return loadingView("Loading partners");
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Partners</div><h1>Who can help</h1><p class="lede">Organisations SHINE members can learn from or work with: members, partners, suppliers you've used, sector bodies and researchers. Expertise tags let Spark match them to new ideas.</p></div>`;
+  if(S.pEdit) return head+partnerEditor();
+  const q=(S.pq||"").toLowerCase();
+  const list=S.partners.filter(p=>(S.pFilter==="All"||p.relationship===S.pFilter)&&(!q||[p.name,(p.tags||[]).join(" "),p.notes,p.type,p.contactName,p.contactRole].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const tools=`<div class="row between"><div class="row"><label class="small muted" for="pflt">Relationship</label><select id="pflt" style="width:auto">${["All",...PRELS].map(s=>`<option ${s===S.pFilter?"selected":""}>${s}</option>`).join("")}</select><input id="pq" type="text" aria-label="Search partners" placeholder="Search name or expertise" value="${esc(S.pq)}" style="width:min(260px,100%)"></div><button class="btn primary" data-a="pnew">Add a partner</button></div>`;
+  if(!S.partners.length) return head+`<div class="empty"><h2>No partners yet</h2><p class="lede">Add the organisations your team has worked with, SHINE members and sector bodies. Claude can also suggest organisations from each idea's page.</p><button class="btn primary" data-a="pnew">Add a partner</button></div>`;
+  return head+tools+`<div class="grid">${list.map(p=>{ const url=safeUrl(p.website); return `<div class="card"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><h3>${esc(p.name)}</h3><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div>
+    <div class="meta"><span>${esc(p.type||"")}</span>${p.source?`<span>· ${esc(p.source)}</span>`:""}</div>${p.notes?`<p class="small">${esc(p.notes)}</p>`:""}
+    ${(p.tags||[]).length?`<div class="row" style="gap:6px">${p.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}</div>`:""}
+    ${p.contactName||p.contactRole||p.contactInfo?`<div class="small">Contact: ${esc([p.contactName,p.contactRole,p.contactInfo].filter(Boolean).join(" · "))}</div>`:""}
+    ${url?`<a class="small" href="${esc(url)}" target="_blank" rel="noopener">${esc(p.website)}</a>`:""}
+    <div class="row" style="margin-top:auto"><button class="btn ghost" data-a="pedit" data-id="${esc(p.id)}">Edit</button>${S.confirm==="p-"+p.id?`<button class="btn danger" data-a="pdel" data-id="${esc(p.id)}">Remove</button><button class="btn ghost" data-a="noconfirm">Keep</button>`:`<button class="btn ghost" data-a="confirm" data-id="p-${esc(p.id)}">Remove</button>`}</div></div>`; }).join("")||`<p class="muted">No partners match.</p>`}</div>`;
+}
+function partnerEditor(){ const f=S.pEdit; const inp=(k,label,hint="")=>`<label class="f" for="pe-${k}">${label}${hint?`<span class="hint">${hint}</span>`:""}<input id="pe-${k}" type="text" data-pe="${k}" value="${esc(f[k]||"")}"></label>`;
+  return `<form class="panel stack" id="pform"><h2>${f.id?"Edit partner":"Add a partner"}</h2>
+  <div class="form2">${inp("name","Organisation")}<label class="f" for="pe-type">Type<select id="pe-type" data-pe="type">${PTYPES.map(t=>`<option ${t===f.type?"selected":""}>${t}</option>`).join("")}</select></label>
+  <label class="f" for="pe-rel">Relationship<select id="pe-rel" data-pe="relationship">${PRELS.map(t=>`<option ${t===f.relationship?"selected":""}>${t}</option>`).join("")}</select></label>${inp("website","Website")}</div>
+  ${inp("tagsText","Expertise tags","Comma separated, e.g. damp and mould, sensors, tenant engagement")}
+  <label class="f" for="pe-notes">What they've done or can help with<textarea id="pe-notes" data-pe="notes">${esc(f.notes||"")}</textarea></label>
+  <div class="form2">${inp("contactName","Contact name","Only with their agreement")}${inp("contactRole","Contact role")}${inp("contactInfo","Email or phone")}</div>
+  <div class="row between"><button type="button" class="btn ghost" data-a="pcancel">Cancel</button><button class="btn primary" type="submit">Save partner</button></div></form>`; }
+
+function vLearning(){
+  if(!S.gotIdeas) return loadingView("Loading");
+  const L=learn();
+  return `<div class="stack" style="gap:6px"><div class="eyebrow">Learning</div><h1>What Spark has learned</h1><p class="lede">The app gets better as members record outcomes. It learns in three ways: which criteria predict success, how reviewers correct Claude's scores, and what lessons past projects left behind.</p></div>
+  <div class="stats"><div class="stat"><div class="eyebrow">Outcomes recorded</div><div class="n">${L.nDone}</div></div><div class="stat"><div class="eyebrow">Score corrections</div><div class="n">${L.calRows.reduce((s,r)=>s+r.n,0)}</div></div><div class="stat"><div class="eyebrow">Lessons captured</div><div class="n">${L.lessons.length}</div></div></div>
+  <section class="panel stack"><div class="row between"><div><h3>1. Weights tuned by outcomes</h3><p class="small muted">When an idea's outcome is rated, the app checks whether high scores on each criterion went with good outcomes. Criteria that predict success gain weight and those that don't lose it, within 40–160% of the weight you set. It needs at least 3 outcomes, and confidence grows with each one.</p></div>
+   <div class="row"><span class="small">Use learned weights</span><div class="seg" role="group" aria-label="Use learned weights"><button data-a="learned" data-v="1" aria-pressed="${S.settings.applyLearned!==false}" ${S.canEdit?"":"disabled"}>On</button><button data-a="learned" data-v="0" aria-pressed="${S.settings.applyLearned===false}" ${S.canEdit?"":"disabled"}>Off</button></div></div></div>
+   <div class="tblwrap"><table><thead><tr><th>Criterion</th><th class="num">Outcomes</th><th class="num">Link to success</th><th class="num">Weight set</th><th class="num">Learned weight</th></tr></thead><tbody>${L.rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.r==null?'<span class="muted">needs 3+</span>':r.r.toFixed(2)}</td><td class="num">${r.base}</td><td class="num"><b>${r.learned.toFixed(1)}</b>${r.m>1.02?' <span class="chip good">↑</span>':r.m<0.98?' <span class="chip warn">↓</span>':""}</td></tr>`).join("")}</tbody></table></div></section>
+  <section class="panel stack"><h3>2. Claude's scoring, corrected by people</h3><p class="small muted">When reviewers change a score Claude suggested, the difference is recorded. Claude is told about consistent corrections the next time it scores, so its suggestions drift towards your judgement.</p>
+   ${L.calRows.length?`<div class="tblwrap"><table><thead><tr><th>Criterion</th><th class="num">Ideas</th><th class="num">Average correction</th></tr></thead><tbody>${L.calRows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.bias>0?"+":""}${r.bias.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">No corrections yet. They appear once ideas are scored with Claude's help.</p>`}</section>
+  <section class="panel stack"><h3>3. Lessons that shape new plans</h3><p class="small muted">Lessons from finished ideas, and similar past ideas, are given to Claude when it drafts a new plan.</p>
+   ${L.lessons.length?L.lessons.slice(0,10).map(i=>`<div class="method"><a href="#idea-${esc(i.id)}"><b>${esc(i.title)}</b></a> <span class="small muted">${esc(i.org||"")} · outcome ${i.outcome.rating}/5</span><p>${esc(i.outcome.lessons)}</p></div>`).join(""):`<p class="muted">No lessons yet. Add them from an idea's "Progress and outcome" section.</p>`}</section>`;
+}
+
+/* ---------- render & routing ---------- */
+function isEditing(){ const a=document.activeElement; return a && $("#main").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type!=="checkbox"; }
+function render(){
+  const h=(location.hash||"#ideas").slice(1);
+  S.route = h.startsWith("idea-")?"idea":(["ideas","submit","frameworks","partners","learning"].includes(h)?h:"ideas");
+  S.ideaId = S.route==="idea"?h.slice(5):null;
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route)?"page":"false"));
+  const m=$("#main");
+  const html = S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
+  m.innerHTML=`<div class="stack" style="gap:20px">${html}</div>`;
+}
+function refresh(){ if(isEditing()) S.dirty=true; else render(); }
+document.addEventListener("focusout",()=>setTimeout(()=>{ if(S.dirty&&!isEditing()){ S.dirty=false; render(); } },50));
+let animT; function animate(){ const m=$("#main"); m.classList.remove("anim"); void m.offsetWidth; m.classList.add("anim"); clearTimeout(animT); animT=setTimeout(()=>m.classList.remove("anim"),1300); }
+window.addEventListener("hashchange",()=>{ S.confirm=null; render(); animate(); window.scrollTo(0,0); });
+
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.d){ S.draft[t.dataset.d]=t.value; S.draft.example=S.draft.example&&true; saveDraft(); }
+  if(t.dataset.fb){ const id=S.ideaId; const i=S.ideas.find(x=>x.id===id)||{}; S.fb[id]=S.fb[id]||{status:i.status||"Submitted",rating:i.outcome?.rating||"",planUseful:i.outcome?.planUseful||"",lessons:i.outcome?.lessons||""}; S.fb[id][t.dataset.fb]=t.value; }
+  if(t.dataset.fe){ const parts=t.dataset.fe.split("."); if(parts.length===2){ S.fwEdit[parts[0]]=S.fwEdit[parts[0]]||{}; S.fwEdit[parts[0]][parts[1]]=t.value; } else S.fwEdit[parts[0]]= t.type==="number"?Number(t.value):t.value; }
+  if(t.dataset.pe){ S.pEdit[t.dataset.pe]=t.value; }
+  if(t.id==="pq"){ S.pq=t.value; render(); const el=$("#pq"); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } }
+  if(t.dataset.fc){ const [ix,k]=t.dataset.fc.split("."); S.fwEdit.criteria[ix][k]= t.type==="checkbox"?t.checked:t.type==="number"?Number(t.value):t.value; }
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="pflt"){ S.pFilter=t.value; render(); }
+  if(t.id==="flt"){ S.filter=t.value; render(); }
+  if(t.dataset.fww){ patchFw(t.dataset.fww,{weight:clamp(Number(t.value)||0,0,100)}); }
+  if(t.dataset.fc && t.type==="checkbox"){ const [ix,k]=t.dataset.fc.split("."); S.fwEdit.criteria[ix][k]=t.checked; }
+});
+document.addEventListener("submit",e=>{
+  e.preventDefault();
+  if(e.target.id==="f1"){ if(!S.draft.title.trim()||!S.draft.idea.trim()){ toast("Add a title and describe the idea first."); return; } S.step=2; render(); window.scrollTo(0,0); }
+  if(e.target.id==="pform"){ savePartner(); }
+  if(e.target.id==="fwform"){ const f=S.fwEdit; if(!f.name?.trim()){ toast("Give the framework a name"); return; }
+    const out={id:f.id, name:f.name.trim(), kind:f.kind, description:f.description||"", weight:clamp(Number(f.weight)||0,0,100), active:f.active!==false, order:f.order??(S.frameworks.length+1)};
+    if(f.kind==="matrix") Object.assign(out,{scoring:f.scoring||"risk", x:{label:f.x.label||"Across",help:f.x.help||""}, y:{label:f.y.label||"Up",help:f.y.help||""}, quadrants:f.quadrants||{}});
+    else { const seen=new Set(); out.criteria=f.criteria.filter(c=>c.label?.trim()).map(c=>{ let key=c.key||c.label.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,30)||"c"; while(seen.has(key)) key+="_2"; seen.add(key); return {key,label:c.label.trim(),help:c.help||"",weight:clamp(Number(c.weight)||1,0,10),...(c.invert?{invert:true}:{})}; }); if(!out.criteria.length){ toast("Add at least one criterion"); return; } }
+    saveFw(out); }
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="example"){ S.draft=Object.assign(blankDraft(),EXAMPLE,{example:true}); saveDraft(); S.step=1; if(location.hash!=="#submit") location.hash="submit"; else render(); }
+  if(a==="clear"){ S.draft=blankDraft(); saveDraft(); render(); }
+  if(a==="sort"){ S.sort=b.dataset.v; render(); }
+  if(a==="step"){ S.step=Number(b.dataset.v); render(); window.scrollTo(0,0); }
+  if(a==="rate"){ const k=b.dataset.k, v=Number(b.dataset.v); S.draft.ratings[k]= S.draft.ratings[k]===v?undefined:v; if(S.draft.ratings[k]===undefined) delete S.draft.ratings[k]; saveDraft();
+    b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", String(Number(x.dataset.v)===S.draft.ratings[k])));
+    const ls=$("#livescore"); if(ls){ const r=overall(S.draft.ratings,useL(learn())); ls.innerHTML=`Score so far: <b>${r.score??"–"}</b>/100`; } }
+  if(a==="suggest") suggestScores();
+  if(a==="submit") submitIdea();
+  if(a==="regen") regenPlan(b.dataset.id);
+  if(a==="fbsave") saveFeedback(b.dataset.id);
+  if(a==="confirm"){ S.confirm=b.dataset.id; render(); }
+  if(a==="noconfirm"){ S.confirm=null; render(); }
+  if(a==="del") deleteIdea(b.dataset.id);
+  if(a==="starter") loadStarter();
+  if(a==="fwtoggle"){ const f=S.frameworks.find(x=>x.id===b.dataset.id); if(f) patchFw(f.id,{active:f.active===false}); }
+  if(a==="fwdel") deleteFw(b.dataset.id);
+  if(a==="fwedit"){ const f=S.frameworks.find(x=>x.id===b.dataset.id); S.fwEdit=JSON.parse(JSON.stringify(f)); if(f.kind==="matrix"){ S.fwEdit.x=S.fwEdit.x||{}; S.fwEdit.y=S.fwEdit.y||{}; S.fwEdit.quadrants=S.fwEdit.quadrants||{}; } render(); }
+  if(a==="fwnew"){ const kind=b.dataset.v; S.fwEdit= kind==="matrix"? {_new:true,id:"fw-"+uid().slice(0,8),kind,name:"",description:"",weight:20,scoring:"risk",x:{label:"",help:"1 = low · 5 = high"},y:{label:"",help:"1 = low · 5 = high"},quadrants:{ll:"Low",lr:"Medium",ul:"Medium",ur:"High"}} : {_new:true,id:"fw-"+uid().slice(0,8),kind,name:"",description:"",weight:20,criteria:[{label:"",help:"",weight:1}]}; render(); window.scrollTo(0,0); }
+  if(a==="fwcancel"){ S.fwEdit=null; render(); }
+  if(a==="critadd"){ S.fwEdit.criteria.push({label:"",help:"",weight:1}); render(); }
+  if(a==="critdel"){ S.fwEdit.criteria.splice(Number(b.dataset.v),1); render(); }
+  if(a==="conn") askConnections(b.dataset.id);
+  if(a==="addsug") addSuggested(b.dataset.id, Number(b.dataset.v));
+  if(a==="pnew"){ S.pEdit={name:"",type:"Supplier",relationship:"Worked with us",tagsText:"",notes:"",contactName:"",contactRole:"",contactInfo:"",website:""}; render(); window.scrollTo(0,0); }
+  if(a==="pedit"){ const p=S.partners.find(x=>x.id===b.dataset.id); if(p){ S.pEdit={...p, tagsText:(p.tags||[]).join(", ")}; render(); window.scrollTo(0,0); } }
+  if(a==="pcancel"){ S.pEdit=null; render(); }
+  if(a==="pdel") deletePartner(b.dataset.id);
+  if(a==="learned") setLearned(b.dataset.v==="1");
+});
+
+/* ---------- boot ---------- */
+render();
+(async()=>{
+  const c=window.claude;
+  const giveUp=setTimeout(()=>{ if(!S.gotIdeas){ S.offline=true; render(); } },10000);
+  if(!c||!c.use){ return; }
+  const [db,user,sample]=await Promise.all([c.use("db").catch(()=>null),c.use("user").catch(()=>null),c.use("sample").catch(()=>null)]);
+  S.db=db; S.user=user; S.sample=sample;
+  if(user){ try{ S.me=await user.id(); }catch(e){} try{ S.canEdit=!!(await user.canEdit()); }catch(e){} }
+  if(!db){ clearTimeout(giveUp); S.offline=true; render(); return; }
+  db.collection("frameworks").onSnapshot(snap=>{ S.frameworks=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotFw=true; refresh(); }, ()=>{ S.gotFw=true; refresh(); });
+  db.collection("ideas").onSnapshot(snap=>{ clearTimeout(giveUp); S.offline=false; const first=!S.gotIdeas; S.ideas=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotIdeas=true; refresh(); if(first) animate(); }, err=>{ clearTimeout(giveUp); S.gotIdeas=true; toast("Could not load ideas: "+(err?.message||"")); refresh(); });
+  db.collection("partners").onSnapshot(snap=>{ S.partners=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotPartners=true; refresh(); }, ()=>{ S.gotPartners=true; refresh(); });
+  db.doc("settings/main").onSnapshot(s=>{ S.settings=Object.assign({applyLearned:true}, s.exists?s.data():{}); refresh(); }, ()=>{});
+})();
+</script>
+
+</body>
+</html>
