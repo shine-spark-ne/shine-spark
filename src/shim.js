@@ -1,6 +1,6 @@
 /* Spark standalone runtime: provides the same claude.use("db" | "user" | "sample") interface
    the app was written against, backed by the spark-api Supabase Edge Function.
-   Access is a shared member passcode (or an editor passcode), not a login. */
+   Anyone with the link can use it; an editor passcode unlocks framework editing. */
 (function () {
   const CFG = { url: "__SUPABASE_URL__", key: "__SUPABASE_PUBLISHABLE_KEY__" };
   const FN = CFG.url + "/functions/v1/spark-api";
@@ -28,50 +28,53 @@
     return j;
   }
 
-  /* ---------- passcode gate ---------- */
+  /* ---------- editor sign-in (members need no passcode) ---------- */
   function gate() {
-    return new Promise((resolve) => {
-      const o = document.createElement("div");
-      o.className = "gate";
-      o.innerHTML =
-        '<form class="gatebox" novalidate>' +
-        '<div class="eyebrow" style="color:#A6A6A6">SHINE · Spark</div>' +
-        '<h1><span class="foil">Every good idea</span><br>deserves a start.</h1>' +
-        '<p>Spark is for SHINE members. Enter the member passcode you were given to open it.</p>' +
-        '<label for="gate-code" class="gatelbl">Member passcode</label>' +
-        '<input id="gate-code" type="password" autocomplete="current-password" required>' +
-        '<p class="gateerr" role="alert"></p>' +
-        '<button class="btn light" type="submit">Open Spark</button>' +
-        "</form>";
-      document.body.appendChild(o);
-      const logo = document.querySelector(".brand img");
-      if (logo) { const l = logo.cloneNode(); l.style.cssText = "height:44px;width:auto;align-self:flex-start"; o.querySelector("form").prepend(l); }
-      const input = o.querySelector("input"), errEl = o.querySelector(".gateerr"), btn = o.querySelector("button");
-      setTimeout(() => input.focus(), 50);
-      o.querySelector("form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        code = input.value.trim();
-        if (!code) { errEl.textContent = "Enter the passcode first."; return; }
-        btn.disabled = true; errEl.textContent = "";
-        try {
-          level = (await call("auth")).level;
-          store.set("spark-code", code);
-          o.remove();
-          resolve();
-        } catch (err) {
-          errEl.textContent = err.code === "not_granted"
-            ? "That passcode didn't work. Check it with your SHINE contact."
-            : "Spark can't be reached right now. Check your connection and try again.";
-        }
-        btn.disabled = false;
-      });
+    const o = document.createElement("div");
+    o.className = "gate";
+    o.innerHTML =
+      '<form class="gatebox" novalidate>' +
+      '<div class="eyebrow" style="color:#A6A6A6">SHINE · Spark</div>' +
+      '<h1><span class="foil">Editor</span> sign-in</h1>' +
+      '<p>Editors can change the scoring frameworks and remove ideas. Everyone else can use Spark without signing in.</p>' +
+      '<label for="gate-code" class="gatelbl">Editor passcode</label>' +
+      '<input id="gate-code" type="password" autocomplete="current-password" required>' +
+      '<p class="gateerr" role="alert"></p>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn light" type="submit">Sign in</button>' +
+      '<button class="btn gatecancel" type="button" style="background:transparent;color:#FFFFFF;border:1px solid #6B6B6B">Cancel</button></div>' +
+      "</form>";
+    document.body.appendChild(o);
+    const logo = document.querySelector(".brand img");
+    if (logo) { const l = logo.cloneNode(); l.style.cssText = "height:44px;width:auto;align-self:flex-start"; o.querySelector("form").prepend(l); }
+    const input = o.querySelector("input"), errEl = o.querySelector(".gateerr"), btn = o.querySelector("button[type=submit]");
+    o.querySelector(".gatecancel").addEventListener("click", () => o.remove());
+    setTimeout(() => input.focus(), 50);
+    o.querySelector("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prev = code;
+      code = input.value.trim();
+      if (!code) { errEl.textContent = "Enter the passcode first."; return; }
+      btn.disabled = true; errEl.textContent = "";
+      try {
+        const lv = (await call("auth")).level;
+        if (lv !== "admin") throw Object.assign(new Error("x"), { code: "not_granted" });
+        store.set("spark-code", code);
+        location.reload();
+      } catch (err) {
+        code = prev;
+        errEl.textContent = err.code === "not_granted"
+          ? "That isn't the editor passcode."
+          : "Spark can't be reached right now. Check your connection and try again.";
+      }
+      btn.disabled = false;
     });
   }
   const ready = (async () => {
     if (code) {
-      try { level = (await call("auth")).level; return; } catch (e) { if (e.code === "not_granted") store.del("spark-code"); }
+      try { level = (await call("auth")).level; return; }
+      catch (e) { if (e.code === "not_granted") { store.del("spark-code"); code = null; } }
     }
-    await gate();
+    level = "member";
   })();
 
   /* ---------- db: Firestore-style shape over spark-api ---------- */
@@ -154,13 +157,20 @@
     },
   };
 
-  /* ---------- footer: switch passcode (members ↔ editors) ---------- */
-  document.addEventListener("DOMContentLoaded", () => {
+  /* ---------- footer: editor sign-in / sign-out ---------- */
+  document.addEventListener("DOMContentLoaded", async () => {
     const f = document.querySelector("footer");
     if (!f) return;
+    await ready;
     const b = document.createElement("button");
-    b.type = "button"; b.className = "linkbtn"; b.textContent = "Change passcode";
-    b.addEventListener("click", () => { store.del("spark-code"); location.reload(); });
+    b.type = "button"; b.className = "linkbtn";
+    if (level === "admin") {
+      b.textContent = "Sign out of editing";
+      b.addEventListener("click", () => { store.del("spark-code"); location.reload(); });
+    } else {
+      b.textContent = "Editor sign-in";
+      b.addEventListener("click", gate);
+    }
     f.appendChild(document.createTextNode(" · "));
     f.appendChild(b);
   });

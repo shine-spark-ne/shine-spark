@@ -1,6 +1,6 @@
 // spark-api: the only way the Spark website reads or writes data, and its route to Claude.
-// Access is checked against two shared passcodes stored as secrets:
-//   SPARK_PASSCODE    – SHINE members (submit ideas, feedback, partners)
+// Anyone with the link gets member access (submit ideas, feedback, partners).
+//   SPARK_PASSCODE    – optional, also gives member access
 //   SPARK_ADMIN_CODE  – editors (also change frameworks/settings, delete ideas)
 // ANTHROPIC_API_KEY powers Claude scoring, plans and partner suggestions.
 // The table has RLS on with no policies, so the browser can never reach it directly.
@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
   const code = (req.headers.get("x-spark-code") || "").trim();
   const member = Deno.env.get("SPARK_PASSCODE") || "";
   const editor = Deno.env.get("SPARK_ADMIN_CODE") || "";
-  const level = safeEqual(code, editor) ? "admin" : safeEqual(code, member) ? "member" : null;
+  // No code = open member access (anyone with the link). A wrong code is still refused.
+  const level = !code ? "member" : safeEqual(code, editor) ? "admin" : safeEqual(code, member) ? "member" : null;
   if (!level) return json({ error: "Passcode not recognised", code: "not_granted" }, 401);
 
   let body: Record<string, unknown>;

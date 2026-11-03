@@ -4,13 +4,13 @@ A website where SHINE (Social Housing Innovation North East) members submit inno
 
 - **Front end:** `index.html`, a static page served by GitHub Pages. Build it from `src/app.html` and `src/shim.js` with `python3 build.py <SUPABASE_URL> <PUBLISHABLE_KEY>`.
 - **Data and AI:** the Supabase Edge Function `spark-api` (`supabase/functions/spark-api`). It is the only route to the `spark_docs` table, which has row-level security on and no policies, and to Claude.
-- **Access:** there are no logins. Members enter a shared passcode (`SPARK_PASSCODE`), and editors use `SPARK_ADMIN_CODE`, which also lets them change frameworks and settings and delete ideas.
+- **Access:** no logins or passcodes for members: anyone with the link can submit ideas, add partners and give feedback. Editors sign in from the footer with `SPARK_ADMIN_CODE` to change frameworks and settings and delete ideas.
 
 ## Secrets (Supabase → Edge Functions → Secrets)
 
 | Name | What it is |
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude API key for scoring, plans and partner suggestions |
-| `SPARK_PASSCODE` | Member passcode to share with SHINE members |
+| `SPARK_PASSCODE` | Optional; no longer needed for members |
 | `SPARK_ADMIN_CODE` | Editor passcode, kept to the core team |
 | `SPARK_MODEL` | Optional. Claude model id; defaults to `claude-sonnet-5-5` |
