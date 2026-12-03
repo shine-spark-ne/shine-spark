@@ -303,6 +303,9 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
 .checklist{display:grid;gap:6px;padding-left:1.2em;margin:0}
 .privnote{border-left:3px solid var(--line);padding-left:10px}
 
+.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
+.contactline a{white-space:nowrap}
+
 .gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
 .gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
 .gatebox{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
@@ -324,7 +327,6 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
     <nav class="tabs" aria-label="Sections">
       <a href="#ideate" data-r="ideate">Create an idea</a>
       <a href="#ideas" data-r="ideas">Ideas<span class="navbadge" id="navdue" hidden></span></a>
-      <a href="#evaluate" data-r="evaluate">Evaluate an idea</a>
       <a href="#submit" data-r="submit">Submit an idea</a>
       <a href="#lessons" data-r="lessons">Lessons</a>
       <a href="#methods" data-r="methods">Methods</a>
@@ -938,7 +940,40 @@ function matchPartners(idea,n=6){
 }
 const relTone = r => r==="Worked with us"||r==="Free network"?"good":r==="DIN supplier"?"sun":String(r||"").startsWith("SHINE")?"sea":"";
 const safeUrl = u => { u=String(u||"").trim(); if(!u) return ""; if(!/^https?:\/\//i.test(u)) u="https://"+u; try{ return new URL(u).href; }catch(e){ return ""; } };
-function partnerLine(p,hits){ return `<div class="stack" style="gap:2px"><div class="row" style="gap:8px"><b>${esc(p.name)}</b><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div><div class="small muted">${esc(p.type||"")}${hits&&hits.length?` · matches ${hits.map(esc).join(", ")}`:""}</div>${p.contactName||p.contactRole?`<div class="small">Contact: ${esc([p.contactName,p.contactRole].filter(Boolean).join(", "))}${p.contactInfo?` · ${esc(p.contactInfo)}`:""}</div>`:""}</div>`; }
+function isUrl(u){ return /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(String(u||"").trim()); }
+function contextUrl(p){ const c=[p.evidenceUrl, ...(String(p.source||"").match(/https?:\/\/\S+|[a-z0-9-]+\.[a-z.]{2,}\/\S+/gi)||[]), p.website].map(safeUrl).filter(Boolean); return c[0]||""; }
+function contactLinks(p,compact){
+  const info=String(p.contactInfo||"").trim(); const em=(info.match(/[^\s@<>(),;]+@[^\s@<>(),;]+\.[a-z]{2,}/i)||[])[0]; const ph=(info.match(/(?:\+44\s?|0)\d[\d\s]{8,12}\d/)||[])[0];
+  const site=safeUrl(p.website), curl=safeUrl(p.contactUrl), li=safeUrl(p.linkedin)||("https://www.linkedin.com/search/results/companies/?keywords="+encodeURIComponent(p.name||""));
+  const bits=[];
+  if(em) bits.push(`<a href="mailto:${esc(em)}">${esc(em)}</a>`);
+  if(ph) bits.push(`<a href="tel:${esc(ph.replace(/\s/g,""))}">${esc(ph)}</a>`);
+  if(curl) bits.push(`<a href="${esc(curl)}" target="_blank" rel="noopener">Contact page ↗</a>`);
+  if(site) bits.push(`<a href="${esc(site)}" target="_blank" rel="noopener">Website ↗</a>`);
+  bits.push(`<a href="${esc(li)}" target="_blank" rel="noopener">LinkedIn ↗</a>`);
+  const who=[p.contactName,p.contactRole].filter(Boolean).join(", ");
+  return `<div class="small contactline"><span class="muted">Contact:</span> ${who?esc(who)+" · ":""}${bits.join(" · ")}${!em&&!ph&&!curl&&S.sample&&!compact?` · <button type="button" class="linkbtn" data-a="pcontact" data-v="${esc(p.id)}" ${S.busy["pc-"+p.id]?"disabled":""}>${S.busy["pc-"+p.id]?"Looking…":"Find contact details"}</button>`:""}</div>`;
+}
+function partnerLine(p,hits){ const cu=contextUrl(p); return `<div class="stack" style="gap:2px"><div class="row" style="gap:8px"><b>${esc(p.name)}</b><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div><div class="small muted">${esc(p.type||"")}${hits&&hits.length?` · matches ${hits.map(esc).join(", ")}`:""}${p.notes?` · ${esc(String(p.notes).slice(0,160))}${String(p.notes).length>160?"…":""}`:""}</div>${cu?`<div class="small"><a href="${esc(cu)}" target="_blank" rel="noopener">Why they're relevant ↗</a></div>`:""}${contactLinks(p)}</div>`; }
+async function findContact(pid){
+  const p=S.partners.find(x=>x.id===pid); if(!p||!S.sample?.web) return; S.busy["pc-"+pid]=true; render();
+  const prompt=`Find the official, public contact route for this UK organisation so a social housing professional can get in touch.
+ORGANISATION: ${p.name}${p.website?` (website: ${p.website})`:""}${p.type?`, ${p.type}`:""}
+Search its own website first. Return only ORGANISATIONAL contacts that the organisation publishes itself: a general enquiries email, a switchboard or enquiries phone number, the contact page URL, and the LinkedIn company page. Never return a named individual's personal email or mobile. If something isn't published, leave it empty.
+Return only JSON: {"website":"","contact_url":"","email":"","phone":"","linkedin":"","source_url":"the page where you found the email or phone"}`;
+  try{ const out=await S.sample.web(prompt); const r=out.json||{}; const ok=new Set((out.sources||[]).map(x=>x.url));
+    const dom=u=>{ try{ return new URL(safeUrl(u)).hostname.replace(/^www\./,""); }catch(e){ return ""; } };
+    const site=safeUrl(r.website)||safeUrl(p.website); const sd=dom(site);
+    const trusted=u=>{ const su=safeUrl(u); return su&&(ok.has(u)||ok.has(su)||(sd&&dom(su).endsWith(sd))||/linkedin\.com\/company\//i.test(su)); };
+    const email=/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(r.email||"")&&(!sd||String(r.email).toLowerCase().endsWith(sd.split(".").slice(-2).join(".")))?String(r.email).trim():"";
+    const phone=/^[+\d][\d\s()-]{8,18}$/.test(r.phone||"")?String(r.phone).trim():"";
+    const patch={website:p.website||site||"", contactUrl:trusted(r.contact_url)?safeUrl(r.contact_url):"", linkedin:/linkedin\.com\/company\//i.test(r.linkedin||"")?safeUrl(r.linkedin):"", contactInfo:p.contactInfo||[email,phone].filter(Boolean).join(" · "), contactSource:trusted(r.source_url)?safeUrl(r.source_url):"", contactCheckedAt:Date.now()};
+    await S.db.doc("partners/"+pid).update(patch);
+    toast(patch.contactInfo||patch.contactUrl?"Contact details found. Check them before using.":"No public contact details found. Try the website or LinkedIn.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't look up contact details this time."); }
+  delete S.busy["pc-"+pid]; render();
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a=pcontact]"); if(b) findContact(b.dataset.v); });
 function ideaPartners(i,mp){
   const hidden=new Set(i.partnerHidden||[]); const fit=Array.isArray(i.partnerFit)?i.partnerFit:null; const busy=S.busy["pfit-"+i.id];
   const byId=id=>S.partners.find(p=>p.id===id);
@@ -947,7 +982,7 @@ function ideaPartners(i,mp){
   else rows=mp.filter(x=>!hidden.has(x.p.id)).map(x=>({p:x.p,hits:x.hits}));
   const shown=new Set(rows.map(x=>x.p.id));
   const others=S.partners.filter(p=>!shown.has(p.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const line=({p,f,hits})=>`<div class="pfit"><div style="min-width:0;flex:1 1 auto">${partnerLine(p,f?null:hits)}${f?`<div class="small" style="margin-top:4px"><span class="chip ${f.fit==="Strong"?"good":""}">${esc(f.fit||"Possible")} fit</span> ${esc(f.role||"")}</div>${f.ask?`<div class="small muted">Ask them: ${esc(f.ask)}</div>`:""}`:""}</div><button class="btn ghost" data-a="pfrm" data-id="${esc(i.id)}" data-v="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from this idea" title="Not relevant to this idea">✕</button></div>`;
+  const line=({p,f,hits})=>`<div class="pfit"><div style="min-width:0;flex:1 1 auto">${partnerLine(p,f?null:hits)}${f?`<div class="small" style="margin-top:4px"><span class="chip ${f.fit==="Strong"?"good":""}">${esc(f.fit||"Possible")} fit</span> ${esc(f.role||"")}</div>${f.why?`<div class="small muted">Why: ${esc(f.why)}</div>`:""}${f.ask?`<div class="small muted">Ask them: ${esc(f.ask)}</div>`:""}`:""}</div><button class="btn ghost" data-a="pfrm" data-id="${esc(i.id)}" data-v="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from this idea" title="Not relevant to this idea">✕</button></div>`;
   return `<div class="panel stack" style="gap:12px"><div class="row between"><div style="min-width:0;flex:1 1 200px"><h3>Partners for this idea</h3><p class="small muted">${fit?`Chosen for this idea${i.partnerFitBy==="claude"?" by Claude from the SHINE directory":""}. Remove any that don't fit, or add your own.`:"Matched from the directory by topic. Refine to pick the best fits and what each could do."}</p></div>
   ${S.sample?`<button class="btn sea" data-a="pfit" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Refining…':fit?"Refine again":"Refine with Claude"}</button>`:""}</div>
   ${rows.length?rows.map(line).join(""):`<p class="muted small">No partners picked for this idea yet.</p>`}
@@ -956,7 +991,7 @@ function ideaPartners(i,mp){
 async function refinePartners(id){
   const i=S.ideas.find(x=>x.id===id); if(!i||!S.sample) return; S.busy["pfit-"+id]=true; render();
   const hidden=new Set(i.partnerHidden||[]);
-  const dir=S.partners.filter(p=>!hidden.has(p.id)).map(p=>`${p.id} | ${p.name} | ${p.type||""} | ${p.relationship||""} | tags: ${(p.tags||[]).join(", ")} | ${String(p.notes||"").slice(0,220)}`).join("\n");
+  const dir=S.partners.filter(p=>!hidden.has(p.id)).map(p=>`${p.id} | ${p.name} | ${p.type||""} | ${p.relationship||""} | tags: ${(p.tags||[]).join(", ")} | ${String(p.notes||"").slice(0,220)}${contextUrl(p)?` | evidence: ${contextUrl(p)}`:""}`).join("\n");
   const prompt=`You match partners to a social housing innovation idea for SHINE (Social Housing Innovation North East).
 IDEA
 ${ideaText(i)}
@@ -965,12 +1000,12 @@ PARTNER DIRECTORY (id | name | type | relationship | tags | notes)
 ${dir}
 
 Pick the partners from this directory that would genuinely help with THIS idea, best first, at most 7. Be selective: leave out organisations that only match on a generic word. Prefer ones with direct experience of this kind of work, then SHINE members who could share or co-pilot, then sector bodies. For each, say concretely what they could do for this idea and one question to ask them. Use only ids from the list. Never name individual people.
-Return only JSON: {"partners":[{"id":"","fit":"Strong or Possible","role":"one sentence: what they could do for this idea","ask":"one question to ask them"}]}`;
+Return only JSON: {"partners":[{"id":"","fit":"Strong or Possible","why":"one sentence on why they are relevant, citing what in their notes or evidence shows it","role":"one sentence: what they could do for this idea","ask":"one question to ask them"}]}`;
   try{ const r=await S.sample.json(prompt,{modelTier:"default"});
     const ids=new Set(S.partners.map(p=>p.id)); const seen=new Set();
     const keep=(i.partnerFit||[]).filter(f=>f.by==="member"&&ids.has(f.id));
     keep.forEach(f=>seen.add(f.id));
-    const fit=keep.concat((Array.isArray(r?.partners)?r.partners:[]).filter(f=>ids.has(f.id)&&!seen.has(f.id)&&!hidden.has(f.id)&&seen.add(f.id)).slice(0,7).map(f=>({id:f.id,fit:f.fit==="Strong"?"Strong":"Possible",role:String(f.role||"").slice(0,300),ask:String(f.ask||"").slice(0,200),by:"claude"})));
+    const fit=keep.concat((Array.isArray(r?.partners)?r.partners:[]).filter(f=>ids.has(f.id)&&!seen.has(f.id)&&!hidden.has(f.id)&&seen.add(f.id)).slice(0,7).map(f=>({id:f.id,fit:f.fit==="Strong"?"Strong":"Possible",why:String(f.why||"").slice(0,300),role:String(f.role||"").slice(0,300),ask:String(f.ask||"").slice(0,200),by:"claude"})));
     await S.db.doc("ideas/"+id).update({partnerFit:fit, partnerFitBy:"claude", partnerFitAt:Date.now()});
     toast(fit.length?"Partners refined for this idea":"Claude found no strong matches in the directory");
   }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not refine partners this time."); }
@@ -1002,7 +1037,7 @@ function helpSection(i){
   <div class="fwgrid"><div class="panel stack" style="gap:12px"><h3>Members who've tried something similar</h3>${sims.length?sims.map(({o})=>`<div><a href="#idea-${esc(o.id)}"><b>${esc(o.title)}</b></a><div class="small muted">${esc(o.org||"Unnamed organisation")} · ${esc(o.status||"Submitted")}${o.outcome?.rating?` · outcome ${o.outcome.rating}/5`:""}${o.contact?` · Contact: ${esc(o.contact)}`:""}</div></div>`).join(""):`<p class="muted small">No similar ideas in Spark yet. Matches appear here as more members submit.</p>`}</div>
   ${ideaPartners(i,mp)}${sprintLessonsPanel(i)}</div>
   <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Who else has done this</h3><p class="small muted">Claude searches the web, including Inside Housing, Housing Technology, Housing Digital, DIN and LinkedIn, for housing associations, councils and others who have tried something similar. Check each source before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Searching the sector (up to a minute)…':conn.length?"Search again":"Search the sector"}</button>`:""}</div>
-  ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>What they did</th><th>Who to ask for</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${c.what?`<div>${esc(c.what)}</div>`:""}<div class="${c.what?"small muted":""}">${esc(c.why)}</div>${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}${c.source_url?`<div class="small"><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Source${c.source_name?": "+esc(c.source_name):""} ↗</a></div>`:""}</td><td>${esc(c.contact_role)}<div class="small"><a href="https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(c.name+" "+(c.contact_role||""))}" target="_blank" rel="noopener">Find on LinkedIn ↗</a></div></td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Find housing associations, councils, suppliers and researchers that have already worked on something similar.</p>`)}
+  ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>What they did</th><th>Who to ask for and how</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${c.what?`<div>${esc(c.what)}</div>`:""}<div class="${c.what?"small muted":""}">${esc(c.why)}</div>${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}${c.source_url?`<div class="small"><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Source${c.source_name?": "+esc(c.source_name):""} ↗</a></div>`:""}</td><td>${esc(c.contact_role)}<div class="small stack" style="gap:2px">${c.contact_email?`<a href="mailto:${esc(c.contact_email)}">${esc(c.contact_email)}</a>`:""}${c.contact_phone?`<a href="tel:${esc(c.contact_phone.replace(/\s/g,""))}">${esc(c.contact_phone)}</a>`:""}${c.contact_url?`<a href="${esc(c.contact_url)}" target="_blank" rel="noopener">Contact page ↗</a>`:""}${c.website?`<a href="${esc(c.website)}" target="_blank" rel="noopener">Website ↗</a>`:""}<a href="https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(c.name+" "+(c.contact_role||""))}" target="_blank" rel="noopener">Find on LinkedIn ↗</a></div></td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Find housing associations, councils, suppliers and researchers that have already worked on something similar.</p>`)}
   ${sectorLinks(i)}</div></section>`;
 }
 async function askConnections(id){
@@ -1025,23 +1060,23 @@ Then add specialist suppliers, sector bodies, universities or funders only if cl
 `:`Start from the Disruptive Innovators Network (DIN): its supplier list, DINLab trials and member housing associations that have tested similar technology. Then add others.
 `}
 Suggest up to 8 organisations, housing associations and councils that have done similar work first. Favour the North East where relevant, but include national leaders. Only name organisations that exist and are relevant${web?", and for each give the URL of the page you found the evidence on (it must be one of your search results)":""}. Never name individual people: give the job role to ask for instead. If you are not sure they did this exact work, say "may have" in the reason.
-Return only JSON: {"suggestions":[{"name":"","type":"one of: ${PTYPES.join(", ")}","what_they_did":"one sentence on the similar project they ran, with the year if known","why":"one sentence on why they'd be useful to talk to","contact_role":"e.g. Head of Asset Management","how_to_connect":"e.g. through SHINE, DIN, the NHF, a named conference or LinkedIn","source_url":"","source_name":"e.g. Inside Housing"}]}`;
+Return only JSON: {"suggestions":[{"name":"","type":"one of: ${PTYPES.join(", ")}","what_they_did":"one sentence on the similar project they ran, with the year if known","why":"one sentence on why they'd be useful to talk to","contact_role":"e.g. Head of Asset Management","how_to_connect":"e.g. through SHINE, DIN, the NHF, a named conference or LinkedIn","source_url":"","source_name":"e.g. Inside Housing","website":"the organisation's own website","contact_url":"its contact page, if found","contact_email":"a general enquiries email it publishes itself, never a named person's","contact_phone":"its published enquiries number, if found"}]}`;
   try{
     let r, sources=[];
     if(web){ const out=await S.sample.web(prompt); r=out.json; sources=out.sources||[]; } else r=await S.sample.json(prompt,{modelTier:"default"});
     const okUrls=new Set(sources.map(x=>x.url));
-    const sug=(Array.isArray(r?.suggestions)?r.suggestions:[]).slice(0,10).map(c=>{ const su=safeUrl(c.source_url); return {name:String(c.name||"").slice(0,120),type:PTYPES.includes(c.type)?c.type:"Other",what:String(c.what_they_did||"").slice(0,400),why:String(c.why||"").slice(0,400),contact_role:String(c.contact_role||"").slice(0,120),how_to_connect:String(c.how_to_connect||"").slice(0,200),source_url:su&&(!web||okUrls.has(c.source_url)||okUrls.has(su))?su:"",source_name:String(c.source_name||"").slice(0,80)}; }).filter(c=>c.name);
+    const sug=(Array.isArray(r?.suggestions)?r.suggestions:[]).slice(0,10).map(c=>{ const su=safeUrl(c.source_url); return {name:String(c.name||"").slice(0,120),type:PTYPES.includes(c.type)?c.type:"Other",what:String(c.what_they_did||"").slice(0,400),why:String(c.why||"").slice(0,400),contact_role:String(c.contact_role||"").slice(0,120),how_to_connect:String(c.how_to_connect||"").slice(0,200),source_url:su&&(!web||okUrls.has(c.source_url)||okUrls.has(su))?su:"",source_name:String(c.source_name||"").slice(0,80),website:safeUrl(c.website),contact_url:safeUrl(c.contact_url)&&(!web||okUrls.has(c.contact_url)||okUrls.has(safeUrl(c.contact_url))||(safeUrl(c.website)&&safeUrl(c.contact_url).includes(new URL(safeUrl(c.website)).hostname.replace(/^www\./,''))))?safeUrl(c.contact_url):"",contact_email:/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(c.contact_email||"")?String(c.contact_email).trim():"",contact_phone:/^[+\d][\d\s()-]{8,18}$/.test(c.contact_phone||"")?String(c.contact_phone).trim():""}; }).filter(c=>c.name);
     await S.db.doc("ideas/"+id).update({connections:sug, connectionsAt:Date.now(), connectionsWeb:web, connectionSources:sources.slice(0,20)});
   }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not search for organisations this time."); }
   delete S.busy["conn-"+id]; render();
 }
 async function addSuggested(id,ix){ const i=S.ideas.find(x=>x.id===id); const c=i?.connections?.[ix]; if(!c) return;
   const pid="p-"+uid().slice(0,12);
-  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:[c.what,c.why].filter(Boolean).join(" "),contactName:"",contactRole:c.contact_role,contactInfo:"",website:c.source_url||"",source:"Suggested by Claude, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); await pinPartner(id,pid,{fit:"Possible",role:c.why,ask:"",by:"member"}); toast("Added to the directory and to this idea"); }
+  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:[c.what,c.why].filter(Boolean).join(" "),contactName:"",contactRole:c.contact_role,contactInfo:[c.contact_email,c.contact_phone].filter(Boolean).join(" · "),contactUrl:c.contact_url||"",website:c.website||c.source_url||"",evidenceUrl:c.source_url||"",source:"Suggested by Claude, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); await pinPartner(id,pid,{fit:"Possible",role:c.why,ask:"",by:"member"}); toast("Added to the directory and to this idea"); }
   catch(e){ toast("Could not add: "+(e?.message||"")); } }
 async function savePartner(){ const f=S.pEdit; if(!f.name?.trim()){ toast("Give the organisation a name"); return; }
   const id=f.id||("p-"+uid().slice(0,12));
-  const doc={id,name:f.name.trim(),type:f.type||"Other",relationship:f.relationship||"Recommended",tags:String(f.tagsText||"").split(",").map(t=>t.trim()).filter(Boolean).slice(0,20),notes:(f.notes||"").trim(),contactName:(f.contactName||"").trim(),contactRole:(f.contactRole||"").trim(),contactInfo:(f.contactInfo||"").trim(),website:(f.website||"").trim(),source:f.source||"Added by a member",createdAt:f.createdAt||Date.now(),updatedAt:Date.now(),addedBy:f.addedBy||S.me||null};
+  const doc={id,name:f.name.trim(),type:f.type||"Other",relationship:f.relationship||"Recommended",tags:String(f.tagsText||"").split(",").map(t=>t.trim()).filter(Boolean).slice(0,20),notes:(f.notes||"").trim(),contactName:(f.contactName||"").trim(),contactRole:(f.contactRole||"").trim(),contactInfo:(f.contactInfo||"").trim(),website:(f.website||"").trim(),evidenceUrl:(f.evidenceUrl||"").trim(),contactUrl:(f.contactUrl||"").trim(),linkedin:f.linkedin||"",contactSource:f.contactSource||"",contactCheckedAt:f.contactCheckedAt||null,source:f.source||"Added by a member",createdAt:f.createdAt||Date.now(),updatedAt:Date.now(),addedBy:f.addedBy||S.me||null};
   try{ await S.db.doc("partners/"+id).set(doc); S.pEdit=null; toast("Partner saved"); }catch(e){ toast("Could not save: "+(e?.message||"")); } render(); }
 async function deletePartner(id){ try{ await S.db.doc("partners/"+id).delete(); S.confirm=null; toast("Partner removed"); }catch(e){ toast("You don't have permission to remove partners"); } }
 function vPartners(){
@@ -1055,8 +1090,8 @@ function vPartners(){
   return head+tools+`<div class="grid">${list.map(p=>{ const url=safeUrl(p.website); return `<div class="card"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><h3>${esc(p.name)}</h3><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div>
     <div class="meta"><span>${esc(p.type||"")}</span>${p.source?`<span>· ${esc(p.source)}</span>`:""}</div>${p.notes?`<p class="small">${esc(p.notes)}</p>`:""}
     ${(p.tags||[]).length?`<div class="row" style="gap:6px">${p.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}</div>`:""}
-    ${p.contactName||p.contactRole||p.contactInfo?`<div class="small">Contact: ${esc([p.contactName,p.contactRole,p.contactInfo].filter(Boolean).join(" · "))}</div>`:""}
-    ${url?`<a class="small" href="${esc(url)}" target="_blank" rel="noopener">${esc(p.website)}</a>`:""}
+    ${contextUrl(p)&&contextUrl(p)!==url?`<a class="small" href="${esc(contextUrl(p))}" target="_blank" rel="noopener">Why they're relevant ↗</a>`:""}
+    ${contactLinks(p)}
     <div class="row" style="margin-top:auto"><button class="btn ghost" data-a="pedit" data-id="${esc(p.id)}">Edit</button>${S.confirm==="p-"+p.id?`<button class="btn danger" data-a="pdel" data-id="${esc(p.id)}">Remove</button><button class="btn ghost" data-a="noconfirm">Keep</button>`:`<button class="btn ghost" data-a="confirm" data-id="p-${esc(p.id)}">Remove</button>`}</div></div>`; }).join("")||`<p class="muted">No partners match.</p>`}</div>`;
 }
 function partnerEditor(){ const f=S.pEdit; const inp=(k,label,hint="")=>`<label class="f" for="pe-${k}">${label}${hint?`<span class="hint">${hint}</span>`:""}<input id="pe-${k}" type="text" data-pe="${k}" value="${esc(f[k]||"")}"></label>`;
@@ -1066,6 +1101,7 @@ function partnerEditor(){ const f=S.pEdit; const inp=(k,label,hint="")=>`<label 
   ${inp("tagsText","Expertise tags","Comma separated, e.g. damp and mould, sensors, tenant engagement")}
   <label class="f" for="pe-notes">What they've done or can help with<textarea id="pe-notes" data-pe="notes">${esc(f.notes||"")}</textarea></label>
   <div class="form2">${inp("contactName","Contact name","Only with their agreement")}${inp("contactRole","Contact role")}${inp("contactInfo","Email or phone")}</div>
+  <div class="form2">${inp("evidenceUrl","Link showing why they're relevant","e.g. a case study or news story")}${inp("contactUrl","Contact page link")}</div>
   <div class="row between"><button type="button" class="btn ghost" data-a="pcancel">Cancel</button><button class="btn primary" type="submit">Save partner</button></div></form>`; }
 
 function vLearning(){
