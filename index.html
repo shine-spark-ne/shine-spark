@@ -281,6 +281,20 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
 .stagelist{margin:0;padding-left:1.3em;display:grid;gap:4px}
 .stage-edit{border-top:1px solid var(--line);padding-top:12px}
 
+/* check-in nudges */
+.nudge{border-left:4px solid var(--ink)}
+.nudgelist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.nudgelist li{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.cihist{margin:8px 0 0;padding-left:1.2em;display:grid;gap:4px}
+.seg button.h-on[aria-pressed="true"]{background:var(--good);color:#fff}
+.seg button.h-risk[aria-pressed="true"]{background:var(--warn);color:#fff}
+.seg button.h-off[aria-pressed="true"]{background:var(--bad);color:#fff}
+.navbadge{display:inline-block;min-width:18px;height:18px;line-height:18px;margin-left:6px;padding:0 5px;border-radius:999px;background:var(--on-head);color:var(--head, #000);font-size:.7rem;font-weight:600;text-align:center}
+
+/* evaluate */
+.evrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.evsteps{margin:0;padding-left:1.3em;display:grid;gap:4px}
+
 .gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
 .gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
 .gatebox{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
@@ -300,8 +314,9 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
       <b>Spark</b><span>by SHINE</span>
     </a>
     <nav class="tabs" aria-label="Sections">
-      <a href="#ideas" data-r="ideas">Ideas</a>
       <a href="#ideate" data-r="ideate">Create an idea</a>
+      <a href="#ideas" data-r="ideas">Ideas<span class="navbadge" id="navdue" hidden></span></a>
+      <a href="#evaluate" data-r="evaluate">Evaluate an idea</a>
       <a href="#submit" data-r="submit">Submit an idea</a>
       <a href="#lessons" data-r="lessons">Lessons</a>
       <a href="#methods" data-r="methods">Methods</a>
@@ -563,7 +578,7 @@ const EXAMPLE = { title:"Low-cost humidity sensors to catch damp and mould early
 const S = { db:null, user:null, sample:null, me:null, canEdit:false, ready:false, offline:false,
   frameworks:[], ideas:[], settings:{applyLearned:true}, gotFw:false, gotIdeas:false,
   route:"ideas", ideaId:null, step:1, draft:blankDraft(), busy:{}, fb:{}, filter:"All", sort:"newest",
-  fwEdit:null, sprints:[], gotSprints:false, spEdit:null, spFilter:"All", spq:"", partners:[], gotPartners:false, pEdit:null, pFilter:"All", pq:"", confirm:null, dirty:false, err:null };
+  fwEdit:null, sprints:[], gotSprints:false, spEdit:null, spFilter:"All", spq:"", partners:[], gotPartners:false, pEdit:null, pFilter:"All", pq:"", confirm:null, dirty:false, err:null, ci:{}, ciOpen:null };
 function blankDraft(){ return {title:"",org:"",problem:"",idea:"",beneficiaries:"",budget:"Not sure yet",timescale:"Not sure yet",contact:"",ratings:{},aiRatings:{},aiRationale:{},gate:{},methodId:"",example:false}; }
 try{ const d = JSON.parse(localStorage.getItem("shine-draft")||"null"); if(d && typeof d==="object") S.draft = Object.assign(blankDraft(), d); }catch(e){}
 function saveDraft(){ try{ localStorage.setItem("shine-draft", JSON.stringify(S.draft)); }catch(e){} }
@@ -625,7 +640,8 @@ function methods(ratings, per){
 /* ---------- learning ---------- */
 function pearson(a,b){ const n=a.length; if(n<3) return null; const ma=a.reduce((s,v)=>s+v,0)/n, mb=b.reduce((s,v)=>s+v,0)/n; let sab=0,sa=0,sb=0; for(let i=0;i<n;i++){ sab+=(a[i]-ma)*(b[i]-mb); sa+=(a[i]-ma)**2; sb+=(b[i]-mb)**2; } return (sa&&sb)? sab/Math.sqrt(sa*sb) : null; }
 function learn(){
-  const done = S.ideas.filter(i=>i.outcome && i.outcome.rating);
+  const proxy=i=>{ if(i.outcome?.rating) return Number(i.outcome.rating); const c=(i.checkins||[]).at(-1); return c?HEALTH.find(h=>h[0]===c.health)?.[2]??null:null; };
+  const done = S.ideas.filter(i=>proxy(i)!=null).map(i=>i.outcome?.rating?i:{...i,outcome:{...(i.outcome||{}),rating:proxy(i),provisional:true}});
   const mult={}, rows=[];
   for(const fw of activeFw()){
     const sigs = fw.kind==="scorecard" ? (fw.criteria||[]).map(c=>({key:K(fw,c.key), label:fw.name+": "+c.label, base:c.weight||1, val:i=>{const r=(i.ratings||{})[K(fw,c.key)]; return r==null?null:(c.invert?100-norm(r):norm(r));}}))
@@ -640,8 +656,9 @@ function learn(){
   const cal={};
   for(const i of S.ideas){ const ai=i.aiRatings||{}, fr=i.ratings||{}; for(const k in ai){ if(fr[k]==null) continue; (cal[k]=cal[k]||[]).push(fr[k]-ai[k]); } }
   const calRows = Object.entries(cal).map(([k,d])=>({key:k,label:labelFor(k),n:d.length,bias:d.reduce((s,v)=>s+v,0)/d.length})).sort((a,b)=>Math.abs(b.bias)-Math.abs(a.bias));
-  const lessons = done.filter(i=>i.outcome.lessons).sort((a,b)=>(b.outcome.updatedAt||0)-(a.outcome.updatedAt||0));
-  return {mult, rows, calRows, lessons, nDone:done.length};
+  const lessons = done.filter(i=>i.outcome.lessons&&!i.outcome.provisional).sort((a,b)=>(b.outcome.updatedAt||0)-(a.outcome.updatedAt||0));
+  const cis=S.ideas.flatMap(i=>(i.checkins||[]).map(c=>({...c,idea:i})));
+  return {mult, rows, calRows, lessons, nDone:done.filter(i=>!i.outcome.provisional).length, nProv:done.filter(i=>i.outcome.provisional).length, cis};
 }
 function useL(L){ return S.settings.applyLearned===false ? null : L; }
 const STOP=new Set("the a an and or of to in for on with by at from is are be we our this that it as into their they them can will would could so not but more than when have has its use using new".split(" "));
@@ -655,11 +672,11 @@ function fwSpec(){ return activeFw().map(fw=> fw.kind==="matrix"
   ? `${fw.name} (2-axis matrix): key "${K(fw,"x")}" = ${fw.x.label} [${fw.x.help}]; key "${K(fw,"y")}" = ${fw.y.label} [${fw.y.help}]`
   : `${fw.name} (scorecard): `+(fw.criteria||[]).map(c=>`key "${K(fw,c.key)}" = ${c.label}${c.invert?" (higher means worse)":""} [${c.help}]`).join("; ")).join("\n"); }
 function ideaText(d){ return `Title: ${d.title}\nOrganisation: ${d.org}\nProblem: ${d.problem}\nIdea: ${d.idea}\nWho benefits: ${d.beneficiaries}\nBudget: ${d.budget}\nTimescale: ${d.timescale}`; }
-async function suggestScores(){
+async function suggestScores(d=d, save=saveDraft){
   if(!S.sample) return;
   S.busy.score=true; render();
   const L=learn(); const cal=L.calRows.filter(r=>r.n>=2&&Math.abs(r.bias)>=0.4).slice(0,8).map(r=>`${r.label}: reviewers moved your score by ${r.bias>0?"+":""}${r.bias.toFixed(1)} on average over ${r.n} ideas`).join("\n");
-  const sims=similar(S.draft).map(({o})=>`- "${o.title}": final ratings ${JSON.stringify(o.ratings||{})}${o.outcome?.rating?`; outcome ${o.outcome.rating}/5`:""}`).join("\n");
+  const sims=similar(d).map(({o})=>`- "${o.title}": final ratings ${JSON.stringify(o.ratings||{})}${o.outcome?.rating?`; outcome ${o.outcome.rating}/5`:""}`).join("\n");
   const prompt = `You score social housing innovation ideas for SHINE (Social Housing Innovation North East), a forum of North East England housing associations and councils.
 Rate the idea on every key below with an integer 1-5, using the scale hints. Be realistic and evidence-based for a UK registered provider.
 
@@ -667,15 +684,15 @@ FRAMEWORKS
 ${fwSpec()}
 
 IDEA
-${ideaText(S.draft)}
+${ideaText(d)}
 ${cal?`\nCALIBRATION FROM PAST REVIEWS (adjust for these tendencies)\n${cal}\n`:""}${sims?`\nSIMILAR PAST IDEAS AND HOW REVIEWERS RATED THEM\n${sims}\n`:""}
 Return only JSON: {"ratings":{"<key>":<1-5>,...},"rationale":{"<key>":"<one short sentence>",...}} covering every key.`;
   try{
     const res = await S.sample.json(prompt,{modelTier:"default"});
     const valid=new Set(activeFw().flatMap(keysFor));
-    for(const [k,v] of Object.entries(res?.ratings||{})){ const n=Math.round(Number(v)); if(valid.has(k)&&n>=1&&n<=5){ S.draft.aiRatings[k]=n; S.draft.ratings[k]=n; } }
-    for(const [k,v] of Object.entries(res?.rationale||{})) if(valid.has(k)) S.draft.aiRationale[k]=String(v).slice(0,300);
-    saveDraft(); toast("Claude suggested scores. Adjust any you disagree with.");
+    for(const [k,v] of Object.entries(res?.ratings||{})){ const n=Math.round(Number(v)); if(valid.has(k)&&n>=1&&n<=5){ d.aiRatings[k]=n; d.ratings[k]=n; } }
+    for(const [k,v] of Object.entries(res?.rationale||{})) if(valid.has(k)) d.aiRationale[k]=String(v).slice(0,300);
+    save(); toast("Claude suggested scores. Adjust any you disagree with.");
   }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute, or score by hand.":"Claude could not suggest scores. You can score by hand."); }
   S.busy.score=false; render();
 }
@@ -697,7 +714,7 @@ async function makePlan(idea){
   const L=useL(learn()); const res=overall(idea.ratings||{}, L); const ms=methods(idea.ratings||{}, res.per); const b=band(res.score,res.per);
   let plan=null, source="template"; const own=idea.methodId?methodById(idea.methodId):null;
   if(S.sample){
-    const sims=similar(idea).map(({o})=>`- "${o.title}" (${o.status||"Submitted"}${o.outcome?.rating?`, outcome ${o.outcome.rating}/5`:""})${o.outcome?.lessons?`: lessons: ${o.outcome.lessons}`:""}${o.outcome?.planUseful?`; plan was ${o.outcome.planUseful==="yes"?"useful":o.outcome.planUseful==="partly"?"partly useful":"not useful"}`:""}`).join("\n");
+    const sims=similar(idea).map(({o})=>`- "${o.title}" (${o.status||"Submitted"}${o.outcome?.rating?`, outcome ${o.outcome.rating}/5`:""})${o.outcome?.lessons?`: lessons: ${o.outcome.lessons}`:""}${o.outcome?.planUseful?`; plan was ${o.outcome.planUseful==="yes"?"useful":o.outcome.planUseful==="partly"?"partly useful":"not useful"}`:""}${(o.checkins||[]).length?`; latest check-in: ${HEALTH.find(h=>h[0]===o.checkins.at(-1).health)?.[1]||""}${o.checkins.at(-1).note?` (${o.checkins.at(-1).note})`:""}`:""}`).join("\n");
     const mp=matchPartners(idea,5).map(({p})=>`- ${p.name} (${p.type}, ${p.relationship})${p.notes?`: ${p.notes}`:""}`).join("\n");
     const lessons=learn().lessons.slice(0,5).map(i=>`- ${i.title}: ${i.outcome.lessons}`).join("\n");
     const spl=similarSprints(idea,4).map(({o})=>`- "${o.title}" (${o.org||""}, ${o.format||""}, outcome: ${o.outcome||""}${SP_REVIEW.filter(c=>o.review?.[c.k]).map(c=>`, ${c.label} ${o.review[c.k]}/5`).join("")}): worked: ${o.worked||"-"}; didn't work: ${o.didnt||"-"}; lessons: ${o.lessons||"-"}`).join("\n");
@@ -718,7 +735,7 @@ ${own?`THE ORGANISATION'S OWN METHODOLOGY: "${own.name}"${own.org?` (${own.org})
 ${own.stages.map((x,n)=>`${n+1}. ${x.name}${x.goal?`: ${x.goal}`:""}${x.activities?.length?`\n   Activities: ${x.activities.join("; ")}`:""}${x.gate?`\n   Gate: ${x.gate}`:""}`).join("\n")}
 ${own.summary?`About it: ${own.summary}`:""}`:`RECOMMENDED METHODOLOGIES
 ${ms.map(m=>`- ${m.name}: ${m.why}`).join("\n")}`}
-${sims?`\nSIMILAR PAST IDEAS (learn from these)\n${sims}\n`:""}${lessons?`\nLESSONS FROM DELIVERED SHINE IDEAS\n${lessons}\n`:""}${spl?`\nPAST SPRINTS AND PILOTS BY MEMBERS (avoid what failed, build on what worked, and suggest contacting the team)\n${spl}\n`:""}${mp?`\nPARTNERS IN THE SHINE DIRECTORY THAT MATCH (name them in the plan where useful)\n${mp}\n`:""}
+${(idea.checkins||[]).length?`\nCHECK-INS ON THIS PROJECT SO FAR (adapt the plan to these)\n${idea.checkins.slice(-5).map(c=>`- ${new Date(c.at).toISOString().slice(0,10)}: ${HEALTH.find(h=>h[0]===c.health)?.[1]||""}${c.planUseful?`, plan ${c.planUseful}`:""}${c.note?`: ${c.note}`:""}`).join("\n")}\n`:""}${sims?`\nSIMILAR PAST IDEAS (learn from these)\n${sims}\n`:""}${lessons?`\nLESSONS FROM DELIVERED SHINE IDEAS\n${lessons}\n`:""}${spl?`\nPAST SPRINTS AND PILOTS BY MEMBERS (avoid what failed, build on what worked, and suggest contacting the team)\n${spl}\n`:""}${mp?`\nPARTNERS IN THE SHINE DIRECTORY THAT MATCH (name them in the plan where useful)\n${mp}\n`:""}
 SHINE OneMap (a shared GIS map of 188,000+ homes from 10 North East providers) is available to members: reference it where location, targeting or finding neighbouring stock matters.
 Return only JSON with this shape:
 {"summary":"2-3 sentences","phases":[{"name":"","weeks":"e.g. Weeks 1-2","goal":"","activities":["3-5 items"],"deliverable":""}],"first_two_weeks":["5-7 concrete actions"],"team":[{"role":"","responsibility":""}],"success_measures":["3-5 measurable"],"risks":[{"risk":"","mitigation":""}],"shine_collaboration":"one or two sentences on how SHINE members could help or reuse this"}
@@ -792,7 +809,7 @@ function vIdeas(){
   const head=`<section class="heroband"><div class="stack" style="gap:16px;position:relative;min-width:0"><div class="eyebrow">Spark · Working together to innovate in social housing</div><h1><span class="foil">Every good idea</span><br>deserves a start.</h1><p>Start from a challenge and work it into an idea with your team, or share one you already have. Spark scores it against SHINE's frameworks, connects you with members who've tried it, and gives you a practical plan for the first weeks.</p><div class="row"><a class="btn light" href="#ideate">Create an idea</a><a class="btn outline" href="#submit">I already have an idea</a><button class="btn outline" data-a="example">Try an example</button></div></div>
   <div class="herostats"><div><b>${S.ideas.length}</b><span>Ideas</span></div><div><b>${S.partners.length}</b><span>Partners</span></div><div><b>${S.ideas.filter(i=>["Piloting","In delivery"].includes(i.status)).length}</b><span>In progress</span></div><div><b>${S.ideas.filter(i=>i.outcome?.rating).length}</b><span>Outcomes</span></div></div></section>`;
   if(!S.ideas.length) return head+fwNotice()+`<div class="empty"><h2>No ideas yet</h2><p class="lede">Submitted ideas appear here with their score, recommendation and status. Start with your own, or load an example to see how scoring and planning work.</p><div class="row"><a class="btn primary" href="#ideate">Create an idea</a><a class="btn" href="#submit">Submit an idea</a><button class="btn" data-a="example">Try an example idea</button></div></div>`;
-  return head+fwNotice()+oneMapPanel(false)+`<div class="row between"><div class="row"><label class="small muted" for="flt">Status</label><select id="flt" style="width:auto">${["All",...STATUSES].map(s=>`<option ${s===S.filter?"selected":""}>${s}</option>`).join("")}</select></div>
+  return head+fwNotice()+nudgeBanner()+oneMapPanel(false)+`<div class="row between"><div class="row"><label class="small muted" for="flt">Status</label><select id="flt" style="width:auto">${["All",...STATUSES].map(s=>`<option ${s===S.filter?"selected":""}>${s}</option>`).join("")}</select></div>
   <div class="seg" role="group" aria-label="Sort"><button data-a="sort" data-v="newest" aria-pressed="${S.sort==="newest"}">Newest</button><button data-a="sort" data-v="score" aria-pressed="${S.sort==="score"}">Highest score</button></div></div>
   <div class="grid">${list.map(({i,res})=>{const b=band(res.score,res.per); return `<a class="card" href="#idea-${esc(i.id)}"><div class="cardtop"><h3>${esc(i.title)}</h3>${ring(res.score,52,5)}</div><div class="meta"><span>${esc(i.org||"Unnamed organisation")}</span><span>·</span><span>${fmtDate(i.createdAt)}</span>${i.example?'<span class="chip sun">Example</span>':""}</div><div class="row" style="margin-top:auto"><span class="chip ${b.tone}">${esc(b.name)}</span><span class="chip">${esc(i.status||"Submitted")}</span></div></a>`;}).join("")||`<p class="muted">No ideas with this status.</p>`}</div>`;
 }
@@ -845,6 +862,8 @@ function vIdea(id){
    <div class="row small muted"><span>Who benefits: ${esc(i.beneficiaries||"–")}</span><span>Budget: ${esc(i.budget)}</span><span>Timescale: ${esc(i.timescale)}</span></div></div>
    <div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span>${i.scoreAtSubmit!=null&&i.scoreAtSubmit!==res.score?`<p class="small" style="margin-top:8px;opacity:.75">${i.scoreAtSubmit} when submitted. Changed as frameworks and learning updated.</p>`:""}</div></div></div>
   <div class="fwgrid">${activeFw().map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
+  ${i.example?"":checkinCard(i)}
+  <div class="row" style="justify-content:flex-end"><a class="btn" href="#evaluate-${esc(id)}">Evaluate this idea</a></div>
   ${gatePanel(S.gateEdit?.[id]||i.gate, id, true)}
   <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Claude":"Template plan"}</span>`:""}${p&&i.planMethod?`<span class="chip">Follows ${esc(i.planMethod)}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
    <div class="panel stack"><h3>Way of working</h3>${methodPicker(i.methodId,id)}${i.methodId&&methodById(i.methodId)?methodStages(methodById(i.methodId)):ms.map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
@@ -1043,7 +1062,9 @@ function vLearning(){
   if(!S.gotIdeas) return loadingView("Loading");
   const L=learn();
   return `<div class="stack" style="gap:6px"><div class="eyebrow">Learning</div><h1>What Spark has learned</h1><p class="lede">The app gets better as members record outcomes. It learns in three ways: which criteria predict success, how reviewers correct Claude's scores, and what lessons past projects left behind.</p></div>
-  <div class="stats"><div class="stat"><div class="eyebrow">Outcomes recorded</div><div class="n">${L.nDone}</div></div><div class="stat"><div class="eyebrow">Score corrections</div><div class="n">${L.calRows.reduce((s,r)=>s+r.n,0)}</div></div><div class="stat"><div class="eyebrow">Lessons captured</div><div class="n">${L.lessons.length}</div></div></div>
+  <div class="stats"><div class="stat"><div class="eyebrow">Outcomes recorded</div><div class="n">${L.nDone}</div></div><div class="stat"><div class="eyebrow">Score corrections</div><div class="n">${L.calRows.reduce((s,r)=>s+r.n,0)}</div></div><div class="stat"><div class="eyebrow">Lessons captured</div><div class="n">${L.lessons.length}</div></div><div class="stat"><div class="eyebrow">Check-ins</div><div class="n">${L.cis.length}</div></div></div>
+  ${L.cis.length?`<p class="small muted">${L.nProv?`${L.nProv} live project${L.nProv===1?"":"s"} without a final outcome count${L.nProv===1?"s":""} provisionally, using the latest check-in (on track = 4, some problems = 3, off track = 2). `:""}${(()=>{const u=L.cis.filter(c=>["yes","partly","no"].includes(c.planUseful)); return u.length?`Plans rated helpful in ${Math.round(100*u.filter(c=>c.planUseful==="yes").length/u.length)}% of check-ins (${u.length}).`:"";})()}</p>`:""}
+  ${nudgeBanner()}
   <section class="panel stack"><div class="row between"><div><h3>1. Weights tuned by outcomes</h3><p class="small muted">When an idea's outcome is rated, the app checks whether high scores on each criterion went with good outcomes. Criteria that predict success gain weight and those that don't lose it, within 40–160% of the weight you set. It needs at least 3 outcomes, and confidence grows with each one.</p></div>
    <div class="row"><span class="small">Use learned weights</span><div class="seg" role="group" aria-label="Use learned weights"><button data-a="learned" data-v="1" aria-pressed="${S.settings.applyLearned!==false}" ${S.canEdit?"":"disabled"}>On</button><button data-a="learned" data-v="0" aria-pressed="${S.settings.applyLearned===false}" ${S.canEdit?"":"disabled"}>Off</button></div></div></div>
    <div class="tblwrap"><table><thead><tr><th>Criterion</th><th class="num">Outcomes</th><th class="num">Link to success</th><th class="num">Weight set</th><th class="num">Learned weight</th></tr></thead><tbody>${L.rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.r==null?'<span class="muted">needs 3+</span>':r.r.toFixed(2)}</td><td class="num">${r.base}</td><td class="num"><b>${r.learned.toFixed(1)}</b>${r.m>1.02?' <span class="chip good">↑</span>':r.m<0.98?' <span class="chip warn">↓</span>':""}</td></tr>`).join("")}</tbody></table></div></section>
@@ -1508,6 +1529,108 @@ document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(
   if(a==="mdDel"){ S.db.doc("methods/"+b.dataset.id).delete().then(()=>toast("Removed")).catch(()=>toast("Only editors can remove this")); }
 });
 
+/* ---------- check-in nudges: keep feedback flowing so Spark learns ---------- */
+const DAY=864e5, CHECK_EVERY=14, ACTIVE=["In discovery","Piloting","In delivery"];
+const HEALTH=[["on","On track",4],["risk","Some problems",3],["off","Off track",2]];
+function lastTouch(i){ const c=(i.checkins||[]).at(-1); return Math.max(c?.at||0, i.outcome?.updatedAt||0, i.planAt||0, i.createdAt||0); }
+function checkinDue(i){
+  const st=i.status||"Submitted", age=(Date.now()-lastTouch(i))/DAY;
+  if(["Delivered","Stopped"].includes(st)) return i.outcome?.rating?null:{kind:"outcome",why:st==="Stopped"?"It was stopped. What did you learn?":"It's delivered. How did it turn out?"};
+  if(ACTIVE.includes(st)) return age>=CHECK_EVERY?{kind:"progress",why:`No update for ${Math.round(age)} days. How is it going?`}:null;
+  if(st==="Submitted") return age>=30?{kind:"start",why:`Submitted ${Math.round(age)} days ago. Has it gone anywhere?`}:null;
+  return null;
+}
+function dueList(){ return S.ideas.filter(i=>!i.example).map(i=>({i,d:checkinDue(i)})).filter(x=>x.d).sort((a,b)=>lastTouch(a.i)-lastTouch(b.i)); }
+function ownerEmail(i){ return (String(i.contact||"").match(/[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/i)||[])[0]||""; }
+function nudgeMail(i){ const em=ownerEmail(i); if(!em) return ""; const url=location.href.split("#")[0]+"#idea-"+i.id;
+  return `mailto:${encodeURIComponent(em)}?subject=${encodeURIComponent("Quick check-in on "+i.title)}&body=${encodeURIComponent(`Hi,\n\nHow is "${i.title}" going? It takes about a minute to update it in Spark, and every check-in helps Spark give better scores and plans to SHINE members:\n${url}\n\nThanks`)}`; }
+function nudgeBanner(){
+  const due=dueList(); if(!due.length) return "";
+  return `<section class="panel nudge stack" style="gap:10px" aria-label="Check-ins due"><div class="row between"><div style="min-width:0;flex:1 1 280px"><div class="eyebrow">Help Spark learn</div><h3>${due.length===1?"1 project is":due.length+" projects are"} due a check-in</h3><p class="small muted">A one-minute update on how things are going teaches Spark which ideas succeed and which plans work.</p></div></div>
+  <ul class="nudgelist">${due.slice(0,5).map(({i,d})=>`<li><div style="min-width:0"><a href="#idea-${esc(i.id)}"><b>${esc(i.title)}</b></a><div class="small muted">${esc(i.status||"Submitted")} · ${esc(d.why)}</div></div><span class="row" style="gap:6px"><a class="btn primary" href="#idea-${esc(i.id)}">Check in</a>${nudgeMail(i)?`<a class="btn ghost" href="${esc(nudgeMail(i))}">Ask the owner</a>`:""}</span></li>`).join("")}</ul>${due.length>5?`<p class="small muted">And ${due.length-5} more. Filter by status to find them.</p>`:""}</section>`;
+}
+function checkinCard(i){
+  const d=checkinDue(i); const c=S.ci[i.id]||{}; const hist=(i.checkins||[]).slice().reverse();
+  if(d?.kind==="outcome") return `<section class="panel nudge stack" style="gap:8px"><div class="eyebrow">Help Spark learn</div><h3>${esc(d.why)}</h3><p class="small muted">Rate the outcome and add a lesson below. Outcomes are what retune the scoring weights.</p><div><a class="btn primary" href="#fb" data-a="toFb">Record the outcome</a></div></section>`;
+  const show=d||S.ciOpen===i.id;
+  return `<section class="panel ${d?"nudge ":""}stack" style="gap:10px" id="ci"><div class="row between"><div style="min-width:0;flex:1 1 260px"><div class="eyebrow">${d?"Check-in due":"Check-ins"}</div><h3>${d?esc(d.why):"How is it going?"}</h3><p class="small muted">${hist.length?`Last check-in ${fmtAgo(hist[0].at)}: ${esc(HEALTH.find(h=>h[0]===hist[0].health)?.[1]||"")}.`:"No check-ins yet."} Every check-in helps Spark learn which ideas and plans work.</p></div>${show?"":`<button class="btn" data-a="ciOpen" data-id="${esc(i.id)}">Add a check-in</button>`}</div>
+  ${show?`<fieldset class="f"><legend>Overall</legend><div class="seg wrap" role="group">${HEALTH.map(([v,t])=>`<button type="button" data-a="ciSet" data-k="health" data-v="${v}" data-id="${esc(i.id)}" aria-pressed="${c.health===v}" class="h-${v}">${t}</button>`).join("")}</div></fieldset>
+   <fieldset class="f"><legend>Is the starter plan still helping?</legend><div class="seg wrap" role="group">${[["yes","Yes"],["partly","Partly"],["no","No"],["unused","Not using it"]].map(([v,t])=>`<button type="button" data-a="ciSet" data-k="planUseful" data-v="${v}" data-id="${esc(i.id)}" aria-pressed="${c.planUseful===v}">${t}</button>`).join("")}</div></fieldset>
+   <label class="f" for="ci-note">What's changed, or what have you learned?<textarea id="ci-note" data-ci="${esc(i.id)}" rows="2" placeholder="e.g. Residents liked the prototype but the data feed is late">${esc(c.note||"")}</textarea></label>
+   <div class="row between"><label class="f" style="flex:0 1 240px" for="ci-status">Status now<select id="ci-status" data-cis="${esc(i.id)}">${STATUSES.map(x=>`<option ${x===(c.status||i.status||"Submitted")?"selected":""}>${x}</option>`).join("")}</select></label><button class="btn primary" data-a="ciSave" data-id="${esc(i.id)}" style="align-self:flex-end">Save check-in</button></div>`:""}
+  ${hist.length?`<details><summary class="small">Check-in history (${hist.length})</summary><ul class="small cihist">${hist.map(h=>`<li><b>${new Date(h.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</b> · ${esc(HEALTH.find(x=>x[0]===h.health)?.[1]||"")}${h.status?` · ${esc(h.status)}`:""}${h.note?`: ${esc(h.note)}`:""}</li>`).join("")}</ul></details>`:""}</section>`;
+}
+function fmtAgo(t){ const d=Math.round((Date.now()-t)/DAY); return d<=0?"today":d===1?"yesterday":d+" days ago"; }
+async function saveCheckin(id){
+  const i=S.ideas.find(x=>x.id===id); const c=S.ci[id]||{}; if(!i) return;
+  if(!c.health){ toast("Choose how it's going overall"); return; }
+  const status=c.status||i.status||"Submitted";
+  if(["In delivery","Delivered"].includes(status) && !["In delivery","Delivered"].includes(i.status) && !gateResult(i.gate).pass){ toast("This idea hasn't passed the stage gate yet, so it can't move into delivery."); return; }
+  const entry={at:Date.now(),health:c.health,planUseful:c.planUseful||"",note:String(c.note||"").trim().slice(0,1000),status,by:S.me||null};
+  const patch={checkins:(i.checkins||[]).concat([entry]).slice(-50)};
+  if(status!==i.status) patch.status=status;
+  try{ await S.db.doc("ideas/"+id).update(patch); delete S.ci[id]; S.ciOpen=null; toast(["Delivered","Stopped"].includes(status)?"Thanks. Now rate the outcome below so Spark can learn from it.":"Thanks. Spark will use this to improve scores and plans."); }
+  catch(e){ toast("Could not save: "+(e?.message||"")); }
+}
+document.addEventListener("input",e=>{ const t=e.target; if(t.dataset.ci){ S.ci[t.dataset.ci]=Object.assign(S.ci[t.dataset.ci]||{},{note:t.value}); } });
+document.addEventListener("change",e=>{ const t=e.target; if(t.dataset.cis){ S.ci[t.dataset.cis]=Object.assign(S.ci[t.dataset.cis]||{},{status:t.value}); } });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="ciOpen"){ S.ciOpen=b.dataset.id; render(); }
+  if(a==="ciSet"){ const o=S.ci[b.dataset.id]=S.ci[b.dataset.id]||{}; o[b.dataset.k]=b.dataset.v; b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); }
+  if(a==="ciSave") saveCheckin(b.dataset.id);
+  if(a==="toFb"){ e.preventDefault(); document.getElementById("fb")?.scrollIntoView({behavior:"smooth"}); }
+});
+
+/* ---------- evaluate an existing idea ---------- */
+function evNeeds(i){ const missing=activeFw().flatMap(keysFor).filter(k=>(i.ratings||{})[k]==null).length; const g=gateResult(i.gate); return {missing, gate:g, needs:missing>0||!g.pass}; }
+function vEvaluateList(){
+  if(!S.gotIdeas) return loadingView("Loading ideas");
+  const L=useL(learn()); const rows=S.ideas.map(i=>({i,res:overall(i.ratings||{},L),n:evNeeds(i)})).sort((a,b)=>(b.n.needs-a.n.needs)||((b.i.createdAt||0)-(a.i.createdAt||0)));
+  return `<div class="stack" style="gap:6px"><div class="eyebrow">Evaluate an idea</div><h1>Is it worth taking forward?</h1><p class="lede">Score an idea against the SHINE frameworks, then check it's desirable, feasible and viable. Only ideas that pass the stage gate move into delivery.</p></div>
+  <ol class="evsteps small"><li><b>Score it</b> against each framework, with Claude's suggestions if you want them.</li><li><b>Run the stage gate</b>: desirable, feasible, viable, with evidence.</li><li><b>Decide</b>: move into delivery, test it first, or rethink.</li></ol>
+  ${rows.length?`<div class="stack" style="gap:10px">${rows.map(({i,res,n})=>`<article class="panel evrow"><div style="min-width:0;flex:1 1 260px"><a href="#idea-${esc(i.id)}"><b>${esc(i.title)}</b></a><div class="small muted">${esc(i.org||"")}${i.org?" · ":""}${esc(i.status||"Submitted")}</div>
+   <div class="row" style="gap:6px;margin-top:6px"><span class="chip">Score ${res.score??"–"}/100</span>${n.missing?`<span class="chip warn">${n.missing} to score</span>`:""}<span class="chip ${n.gate.tone}">${esc(n.gate.label)}</span></div></div>
+   <a class="btn ${n.needs?"primary":""}" href="#evaluate-${esc(i.id)}">${n.needs?"Evaluate":"Review again"}</a></article>`).join("")}</div>`
+   :`<div class="panel stack"><h3>No ideas yet</h3><p class="muted">Create or submit an idea first, then evaluate it here.</p><div class="row"><a class="btn primary" href="#ideate">Create an idea</a><a class="btn" href="#submit">Submit an idea</a></div></div>`}`;
+}
+function evState(id){ const i=S.ideas.find(x=>x.id===id); if(!i) return null; if(!S.ev||S.ev.id!==id) S.ev={id, title:i.title, problem:i.problem, idea:i.idea, beneficiaries:i.beneficiaries, budget:i.budget, timescale:i.timescale, org:i.org, ratings:{...(i.ratings||{})}, aiRatings:{...(i.aiRatings||{})}, aiRationale:{...(i.aiRationale||{})}}; return S.ev; }
+function vEvaluate(id){
+  if(!S.gotIdeas) return loadingView("Loading idea");
+  const i=S.ideas.find(x=>x.id===id); if(!i) return `<div class="panel"><h3>Idea not found</h3><a href="#evaluate">Back to evaluate</a></div>`;
+  const e=evState(id), fws=activeFw(); const res=overall(e.ratings, useL(learn())); const b=band(res.score,res.per);
+  const g=gateFor(id); const gr=gateResult(g);
+  return `<div class="stack" style="gap:6px"><a class="small" href="#evaluate">← All ideas to evaluate</a><div class="eyebrow">Evaluate an idea</div><h1>${esc(i.title)}</h1><p class="lede">${esc(i.idea||"")}</p></div>
+  <div class="panel row between"><div class="stack" style="gap:4px;min-width:0;flex:1 1 280px"><div class="eyebrow">Step 1</div><h3>Score it</h3><p class="small muted">Rate each item from 1 to 5. A silver underline marks Claude's suggestion.</p></div>
+   ${S.sample?`<button class="btn sea" data-a="evSuggest" ${S.busy.score?"disabled":""}>${S.busy.score?'<span class="spin"></span> Claude is reading the idea…':"Ask Claude to suggest scores"}</button>`:""}</div>
+  ${fws.map(fw=>`<section class="panel"><div class="eyebrow">${fw.kind==="matrix"?"Matrix":"Scorecard"}</div><h3>${esc(fw.name)}</h3><p class="small muted" style="margin:4px 0 6px">${esc(fw.description||"")}</p>
+   ${(fw.kind==="matrix"?[{k:K(fw,"x"),label:fw.x.label,help:fw.x.help},{k:K(fw,"y"),label:fw.y.label,help:fw.y.help}]:(fw.criteria||[]).map(c=>({k:K(fw,c.key),label:c.label,help:c.help,invert:c.invert}))).map(c=>rateRow(c,e).replace(/data-a="rate"/g,'data-a="evrate"')).join("")}</section>`).join("")}
+  <div class="hero"><div class="stack" style="gap:8px"><div class="eyebrow">Result</div><h2>${esc(b.name)}</h2><p class="small muted">${fws.map(fw=>{const r=res.per[fw.id]; return r?`${esc(fw.name)}: ${r.score!=null?Math.round(r.score):"–"}${r.label?` (${esc(r.label)})`:""}`:"";}).filter(Boolean).join(" · ")}</p></div><div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span></div></div></div>
+  <div class="eyebrow" style="margin-bottom:-12px">Step 2</div>
+  ${gatePanel(g,id,true).replace(/<button class="btn primary" data-a="gateSave"[^>]*>Save gate review<\/button>/,"")}
+  <section class="panel stack" style="gap:8px"><div class="eyebrow">Step 3</div><h3>Decision: ${gr.pass?"move into delivery":gr.tone==="bad"?"rethink before going further":"test it first"}</h3>
+   <p class="small muted">${gr.pass?"It passes the gate. Saving lets the idea move into delivery, and the starter plan can be redrafted for delivery.":gr.tone==="bad"?"At least one lens is a clear no. Rework the idea, or stop it and share what you learned.":"Run a small test or pilot to gather evidence on the lenses that aren't a clear yes, then evaluate again."}</p>
+   <label class="check"><input type="checkbox" id="ev-regen" ${S.evRegen!==false?"checked":""}> Redraft the starter plan with the new evaluation</label>
+   <div class="row between"><a class="btn" href="#idea-${esc(id)}">Cancel</a><button class="btn primary" data-a="evSave" data-id="${esc(id)}" ${S.busy.evSave?"disabled":""}>${S.busy.evSave?'<span class="spin"></span> Saving…':"Save evaluation"}</button></div></section>`;
+}
+async function evSave(id){
+  const e=S.ev, i=S.ideas.find(x=>x.id===id); if(!e||!i) return; const g=gateFor(id);
+  const patch={ratings:{...e.ratings}, aiRatings:{...e.aiRatings}, aiRationale:{...e.aiRationale}, gate:{...g,updatedAt:Date.now()}, evaluatedAt:Date.now(), evaluations:(i.evaluations||[]).concat([{at:Date.now(),score:overall(e.ratings,useL(learn())).score,gate:gateResult(g).label,by:S.me||null}]).slice(-20)};
+  const regen=document.getElementById("ev-regen")?.checked!==false;
+  S.busy.evSave=true; render();
+  try{
+    await S.db.doc("ideas/"+id).update(patch); delete S.gateEdit[id]; S.ev=null; S.busy.evSave=false;
+    toast(gateResult(g).pass?"Evaluation saved. It has passed the gate.":"Evaluation saved."); location.hash="idea-"+id;
+    if(regen){ S.busy["plan-"+id]=true; render(); const p=await makePlan({...i,...patch}); await S.db.doc("ideas/"+id).update(p); delete S.busy["plan-"+id]; toast("Plan redrafted"); }
+  }catch(err){ toast("Could not save: "+(err?.message||"")); }
+  S.busy.evSave=false; render();
+}
+document.addEventListener("change",e=>{ if(e.target.id==="ev-regen") S.evRegen=e.target.checked; });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="evrate"&&S.ev){ const k=b.dataset.k, v=Number(b.dataset.v); if(S.ev.ratings[k]===v) delete S.ev.ratings[k]; else S.ev.ratings[k]=v; render(); }
+  if(a==="evSuggest"&&S.ev) suggestScores(S.ev, ()=>{});
+  if(a==="evSave") evSave(b.dataset.id);
+});
+
 /* ---------- stage gate: desirability, feasibility, viability ---------- */
 const GATE = [
   {k:"desirability", label:"Desirable", q:"Do residents or staff actually want this? What evidence do you have: complaints, tenant voice, interviews, a test?"},
@@ -1540,12 +1663,13 @@ document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(
 function isEditing(){ const a=document.activeElement; return a && $("#main").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type!=="checkbox"; }
 function render(){
   const h=(location.hash||"#ideas").slice(1);
-  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":(["ideas","ideate","submit","lessons","methods","frameworks","partners","learning"].includes(h)?h:"ideas");
-  S.ideaId = S.route==="idea"?h.slice(5):S.route==="lesson"?h.slice(7):null;
-  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route==="lesson"?"lessons":S.route)?"page":"false"));
+  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":h.startsWith("evaluate-")?"evaluate1":(["ideas","ideate","submit","evaluate","lessons","methods","frameworks","partners","learning"].includes(h)?h:"ideas");
+  S.ideaId = S.route==="idea"?h.slice(5):S.route==="lesson"?h.slice(7):S.route==="evaluate1"?h.slice(9):null;
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route==="lesson"?"lessons":S.route==="evaluate1"?"evaluate":S.route)?"page":"false"));
   const m=$("#main");
-  const html = S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="methods"?vMethods():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
+  const html = S.route==="evaluate1"?vEvaluate(S.ideaId):S.route==="evaluate"?vEvaluateList():S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="methods"?vMethods():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
   m.innerHTML=`<div class="stack" style="gap:20px">${html}</div>`;
+  const nd=$("#navdue"); if(nd){ const n=S.gotIdeas?dueList().length:0; nd.hidden=!n; nd.textContent=n; nd.setAttribute("aria-label",n+" check-ins due"); }
 }
 function refresh(){ if(isEditing()) S.dirty=true; else render(); }
 document.addEventListener("focusout",()=>setTimeout(()=>{ if(S.dirty&&!isEditing()){ S.dirty=false; render(); } },50));
