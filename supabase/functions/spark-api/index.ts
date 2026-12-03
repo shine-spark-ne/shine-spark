@@ -6,9 +6,16 @@
 // The table has RLS on with no policies, so the browser can never reach it directly.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-const COLS = new Set(["ideas", "frameworks", "partners", "settings"]);
+const COLS = new Set(["ideas", "frameworks", "partners", "settings", "sprints"]);
 const EDITOR_COLS = new Set(["frameworks", "settings"]);
 const MODEL = Deno.env.get("SPARK_MODEL") || "claude-sonnet-5-5";
+const ALLOWED_TYPES = new Set([
+  "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint", "application/msword", "application/vnd.ms-excel",
+]);
 const ID_RE = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
 
 const cors = {
@@ -61,7 +68,7 @@ Deno.serve(async (req) => {
     if (action !== "list") {
       if (typeof id !== "string" || !ID_RE.test(id)) return json({ error: "Bad id" }, 400);
       if (EDITOR_COLS.has(collection) && level !== "admin") return json({ error: "Only editors can change this", code: "not_granted" }, 403);
-      if (action === "delete" && collection === "ideas" && level !== "admin") return json({ error: "Only editors can delete ideas", code: "not_granted" }, 403);
+      if (action === "delete" && (collection === "ideas" || collection === "sprints") && level !== "admin") return json({ error: "Only editors can delete this", code: "not_granted" }, 403);
     }
     if (action === "set" || action === "update") {
       if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: "Bad data" }, 400);
@@ -103,6 +110,20 @@ Deno.serve(async (req) => {
       const { error } = await sb.from("spark_docs").delete().eq("collection", collection).eq("id", id);
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });
+    }
+
+    case "upload": {
+      // Returns a one-time signed URL; the browser uploads the file straight to storage.
+      const name = String(body.filename || "file").replace(/[^A-Za-z0-9._ -]/g, "").replace(/\s+/g, "-").slice(-100) || "file";
+      const type = String(body.type || "");
+      const size = Number(body.size || 0);
+      if (!ALLOWED_TYPES.has(type)) return json({ error: "That file type isn't allowed. Use PDF, Word, PowerPoint, Excel, CSV, text or an image." }, 400);
+      if (!(size > 0) || size > 25 * 1024 * 1024) return json({ error: "Files must be 25 MB or smaller" }, 413);
+      const path = `uploads/${crypto.randomUUID()}/${name}`;
+      const { data: up, error } = await sb.storage.from("spark-files").createSignedUploadUrl(path);
+      if (error || !up) return json({ error: error?.message || "Could not prepare upload" }, 500);
+      const { data: pub } = sb.storage.from("spark-files").getPublicUrl(path);
+      return json({ uploadUrl: up.signedUrl, path, url: pub.publicUrl });
     }
 
     case "ai": {

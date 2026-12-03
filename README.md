@@ -4,6 +4,7 @@ A website where SHINE (Social Housing Innovation North East) members submit inno
 
 - **Front end:** `index.html`, a static page served by GitHub Pages. Build it from `src/app.html` and `src/shim.js` with `python3 build.py <SUPABASE_URL> <PUBLISHABLE_KEY>`.
 - **Data and AI:** the Supabase Edge Function `spark-api` (`supabase/functions/spark-api`). It is the only route to the `spark_docs` table, which has row-level security on and no policies, and to Claude.
+- **Files:** shared files go to the public Supabase Storage bucket `spark-files` (25 MB, document and image types) through signed upload URLs from `spark-api`.
 - **Access:** no logins or passcodes for members: anyone with the link can submit ideas, add partners and give feedback. Editors sign in from the footer with `SPARK_ADMIN_CODE` to change frameworks and settings and delete ideas.
 
 ## Secrets (Supabase → Edge Functions → Secrets)

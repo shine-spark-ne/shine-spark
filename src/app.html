@@ -246,6 +246,17 @@ details.tips[open]{display:grid;gap:10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:640px){ .chrow{grid-template-columns:1fr 1fr} .chrow .txt{grid-column:1/-1} .chrow .btn{grid-column:1/-1} .agenda li{grid-template-columns:1fr} }
 @media print{ header.top,footer,.stepper,.btn,#toast{display:none!important} body{background:#fff} }
+
+/* lessons */
+.files{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.files li{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);min-width:0}
+.files li a{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.bigscore a{color:#FFFFFF}.bigscore .muted{color:#CFCFCF}
+.clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+label.check{display:flex;gap:10px;align-items:flex-start;font-size:.92rem}
+label.check input{width:auto;margin-top:4px}
+fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{font-weight:600;padding:0;margin-bottom:8px}
+.crit input[type=text]{margin-top:6px}
 </style>
 
 <header class="top">
@@ -258,6 +269,7 @@ details.tips[open]{display:grid;gap:10px}
       <a href="#ideas" data-r="ideas">Ideas</a>
       <a href="#ideate" data-r="ideate">Create an idea</a>
       <a href="#submit" data-r="submit">Submit an idea</a>
+      <a href="#lessons" data-r="lessons">Lessons</a>
       <a href="#frameworks" data-r="frameworks">Frameworks</a>
       <a href="#partners" data-r="partners">Partners</a>
       <a href="#learning" data-r="learning">Learning</a>
@@ -316,7 +328,7 @@ const EXAMPLE = { title:"Low-cost humidity sensors to catch damp and mould early
 const S = { db:null, user:null, sample:null, me:null, canEdit:false, ready:false, offline:false,
   frameworks:[], ideas:[], settings:{applyLearned:true}, gotFw:false, gotIdeas:false,
   route:"ideas", ideaId:null, step:1, draft:blankDraft(), busy:{}, fb:{}, filter:"All", sort:"newest",
-  fwEdit:null, partners:[], gotPartners:false, pEdit:null, pFilter:"All", pq:"", confirm:null, dirty:false, err:null };
+  fwEdit:null, sprints:[], gotSprints:false, spEdit:null, spFilter:"All", spq:"", partners:[], gotPartners:false, pEdit:null, pFilter:"All", pq:"", confirm:null, dirty:false, err:null };
 function blankDraft(){ return {title:"",org:"",problem:"",idea:"",beneficiaries:"",budget:"Not sure yet",timescale:"Not sure yet",contact:"",ratings:{},aiRatings:{},aiRationale:{},example:false}; }
 try{ const d = JSON.parse(localStorage.getItem("shine-draft")||"null"); if(d && typeof d==="object") S.draft = Object.assign(blankDraft(), d); }catch(e){}
 function saveDraft(){ try{ localStorage.setItem("shine-draft", JSON.stringify(S.draft)); }catch(e){} }
@@ -453,6 +465,7 @@ async function makePlan(idea){
     const sims=similar(idea).map(({o})=>`- "${o.title}" (${o.status||"Submitted"}${o.outcome?.rating?`, outcome ${o.outcome.rating}/5`:""})${o.outcome?.lessons?`: lessons: ${o.outcome.lessons}`:""}${o.outcome?.planUseful?`; plan was ${o.outcome.planUseful==="yes"?"useful":o.outcome.planUseful==="partly"?"partly useful":"not useful"}`:""}`).join("\n");
     const mp=matchPartners(idea,5).map(({p})=>`- ${p.name} (${p.type}, ${p.relationship})${p.notes?`: ${p.notes}`:""}`).join("\n");
     const lessons=learn().lessons.slice(0,5).map(i=>`- ${i.title}: ${i.outcome.lessons}`).join("\n");
+    const spl=similarSprints(idea,4).map(({o})=>`- "${o.title}" (${o.org||""}, ${o.format||""}, outcome: ${o.outcome||""}${SP_REVIEW.filter(c=>o.review?.[c.k]).map(c=>`, ${c.label} ${o.review[c.k]}/5`).join("")}): worked: ${o.worked||"-"}; didn't work: ${o.didnt||"-"}; lessons: ${o.lessons||"-"}`).join("\n");
     const scores=activeFw().map(fw=>{const r=res.per[fw.id]; return r?`${fw.name}: ${r.score!=null?Math.round(r.score)+"/100":""} ${r.label||""}`:""}).filter(Boolean).join("\n");
     const prompt=`You are an experienced UK social housing transformation lead writing a practical "how to get started" plan for a SHINE (Social Housing Innovation North East) member.
 Use the recommended methodologies. Be concrete and specific to UK housing associations (consumer standards, tenant voice, repairs, stock data, Awaab's Law where relevant). Plain English, no jargon without explanation.
@@ -466,7 +479,7 @@ ${scores}
 
 RECOMMENDED METHODOLOGIES
 ${ms.map(m=>`- ${m.name}: ${m.why}`).join("\n")}
-${sims?`\nSIMILAR PAST IDEAS (learn from these)\n${sims}\n`:""}${lessons?`\nLESSONS FROM DELIVERED SHINE IDEAS\n${lessons}\n`:""}${mp?`\nPARTNERS IN THE SHINE DIRECTORY THAT MATCH (name them in the plan where useful)\n${mp}\n`:""}
+${sims?`\nSIMILAR PAST IDEAS (learn from these)\n${sims}\n`:""}${lessons?`\nLESSONS FROM DELIVERED SHINE IDEAS\n${lessons}\n`:""}${spl?`\nPAST SPRINTS AND PILOTS BY MEMBERS (avoid what failed, build on what worked, and suggest contacting the team)\n${spl}\n`:""}${mp?`\nPARTNERS IN THE SHINE DIRECTORY THAT MATCH (name them in the plan where useful)\n${mp}\n`:""}
 SHINE OneMap (a shared GIS map of 188,000+ homes from 10 North East providers) is available to members: reference it where location, targeting or finding neighbouring stock matters.
 Return only JSON with this shape:
 {"summary":"2-3 sentences","phases":[{"name":"","weeks":"e.g. Weeks 1-2","goal":"","activities":["3-5 items"],"deliverable":""}],"first_two_weeks":["5-7 concrete actions"],"team":[{"role":"","responsibility":""}],"success_measures":["3-5 measurable"],"risks":[{"risk":"","mitigation":""}],"shine_collaboration":"one or two sentences on how SHINE members could help or reuse this"}
@@ -602,7 +615,9 @@ function vIdea(id){
    <div class="panel"><h3>Risks to manage</h3><ul>${p.risks.map(r=>`<li><b>${esc(r.risk)}</b>: ${esc(r.mitigation)}</li>`).join("")}</ul></div></div>
    ${p.shine_collaboration?`<div class="banner"><b>Working with SHINE:</b> ${esc(p.shine_collaboration)}</div>`:""}`:(busy?`<p class="muted row"><span class="spin"></span> Claude is drafting the plan from the scores, methods and past ideas…</p>`:`<p class="muted">No plan yet.</p>`)}
   </section>
+  ${ideaContact(i)}
   ${helpSection(i)}
+  ${ideaFiles(i)}
   <section class="panel stack" id="fb"><div><div class="eyebrow">Teach the app</div><h3>Progress and outcome</h3><p class="small muted">Update this as the project moves. Outcomes recalibrate the scoring weights, and lessons feed into future plans.</p></div>
    <div class="form2"><label class="f" for="fb-status">Status<select id="fb-status" data-fb="status">${STATUSES.map(s=>`<option ${s===f.status?"selected":""}>${s}</option>`).join("")}</select></label>
    <label class="f" for="fb-rating">How well did it turn out?<select id="fb-rating" data-fb="rating"><option value="">Too early to say</option>${[["1","1 · Poor"],["2","2 · Below hopes"],["3","3 · As expected"],["4","4 · Good"],["5","5 · Excellent"]].map(([v,t])=>`<option value="${v}" ${String(f.rating)===v?"selected":""}>${t}</option>`).join("")}</select></label></div>
@@ -715,7 +730,7 @@ function helpSection(i){
   return `<section class="stack"><div><div class="eyebrow">Get connected</div><h2>Who could help</h2><p class="small muted">Members who have tried something similar, partners from the SHINE directory, and other organisations across the sector.</p></div>
   ${oneMapPanel(true)}
   <div class="fwgrid"><div class="panel stack" style="gap:12px"><h3>Members who've tried something similar</h3>${sims.length?sims.map(({o})=>`<div><a href="#idea-${esc(o.id)}"><b>${esc(o.title)}</b></a><div class="small muted">${esc(o.org||"Unnamed organisation")} · ${esc(o.status||"Submitted")}${o.outcome?.rating?` · outcome ${o.outcome.rating}/5`:""}${o.contact?` · Contact: ${esc(o.contact)}`:""}</div></div>`).join(""):`<p class="muted small">No similar ideas in Spark yet. Matches appear here as more members submit.</p>`}</div>
-  ${ideaPartners(i,mp)}</div>
+  ${ideaPartners(i,mp)}${sprintLessonsPanel(i)}</div>
   <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Who else has done this</h3><p class="small muted">Claude searches the web, including Inside Housing, Housing Technology, Housing Digital, DIN and LinkedIn, for housing associations, councils and others who have tried something similar. Check each source before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Searching the sector (up to a minute)…':conn.length?"Search again":"Search the sector"}</button>`:""}</div>
   ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>What they did</th><th>Who to ask for</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${c.what?`<div>${esc(c.what)}</div>`:""}<div class="${c.what?"small muted":""}">${esc(c.why)}</div>${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}${c.source_url?`<div class="small"><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Source${c.source_name?": "+esc(c.source_name):""} ↗</a></div>`:""}</td><td>${esc(c.contact_role)}<div class="small"><a href="https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(c.name+" "+(c.contact_role||""))}" target="_blank" rel="noopener">Find on LinkedIn ↗</a></div></td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Find housing associations, councils, suppliers and researchers that have already worked on something similar.</p>`)}
   ${sectorLinks(i)}</div></section>`;
@@ -1016,15 +1031,164 @@ document.addEventListener("click",e=>{
   if(a==="pick"){ IA.chosen=b.dataset.v; const x=IA.ideas.find(i=>i.id===IA.chosen); if(x&&!IA.concept.oneliner) IA.concept.oneliner=x.text; iaSave(); render(); }
 });
 
+/* ---------- lessons from past sprints ---------- */
+const SP_OUTCOMES = ["Worked: scaling up","Worked: stayed small","Partly worked","Didn't work","Too early to say"];
+const SP_FORMATS = ["5-day design sprint","Ideas workshop","Hackathon or design jam","Pilot or trial","Discovery or research","Other"];
+const SP_REVIEW = [
+  {k:"desirability", label:"Desirability", q:"Did residents or staff actually want it? Did it solve a real need?"},
+  {k:"feasibility", label:"Feasibility", q:"Could it be delivered with the skills, technology, data and time available?"},
+  {k:"viability", label:"Viability", q:"Is it affordable and sustainable? Does the value outweigh the cost?"},
+  {k:"responsibility", label:"Responsibility", q:"Was it safe, fair and trusted? Think data protection, accessibility and residents' wellbeing."},
+];
+const spTone = o => /^Worked/.test(o||"")?"good":o==="Partly worked"?"warn":o==="Didn't work"?"bad":"";
+const fmtSize = n => n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+function spBlank(){ return {title:"",org:"",when:"",format:SP_FORMATS[0],challenge:"",tried:"",outcome:SP_OUTCOMES[2],worked:"",didnt:"",lessons:"",again:"",tagsText:"",review:{},reviewNotes:{},contactName:"",contactRole:"",contactEmail:"",contactPhone:"",contactOk:false,files:[],links:""}; }
+function spText(x){ return {id:x.id,title:x.title,problem:x.challenge,idea:[x.tried,x.lessons].join(" "),beneficiaries:(x.tags||[]).join(" ")}; }
+function similarSprints(idea,n=3){ const A=toks(idea); return (S.sprints||[]).map(o=>{ const B=toks(spText(o)); let inter=0; A.forEach(w=>{if(B.has(w))inter++;}); const u=A.size+B.size-inter; return {o,sim:u?inter/u:0}; }).filter(x=>x.sim>0.05).sort((a,b)=>b.sim-a.sim).slice(0,n); }
+function reviewBars(x,compact){
+  const r=x.review||{}; if(!SP_REVIEW.some(c=>r[c.k])) return compact?"":`<p class="small muted">No review scores yet.</p>`;
+  return SP_REVIEW.map(c=>r[c.k]?`<div class="crow"><span>${c.label}</span><div class="bar"><i style="width:${(r[c.k]-1)/4*100}%"></i></div><span class="v">${r[c.k]}</span></div>${!compact&&x.reviewNotes?.[c.k]?`<p class="small muted" style="margin:-4px 0 6px">${esc(x.reviewNotes[c.k])}</p>`:""}`:"").join("");
+}
+function filesList(files,editable,owner){
+  if(!files?.length) return "";
+  return `<ul class="files">${files.map((f,ix)=>`<li><a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener" download>${esc(f.name)}</a><span class="small muted">${fmtSize(f.size||0)}</span>${editable?`<button type="button" class="btn ghost" data-a="fileRm" data-v="${ix}" data-o="${esc(owner)}" aria-label="Remove ${esc(f.name)}">✕</button>`:""}</li>`).join("")}</ul>`;
+}
+function contactCard(x){
+  const email=String(x.contactEmail||"").trim(), phone=String(x.contactPhone||"").trim();
+  if(!x.contactOk||!(x.contactName||email||phone)) return `<p class="small muted">No contact details shared. Ask through SHINE to be put in touch with ${esc(x.org||"the team")}.</p>`;
+  return `<div class="stack" style="gap:4px"><b>${esc(x.contactName||"")}</b>${x.contactRole?`<span class="small muted">${esc(x.contactRole)}${x.org?", "+esc(x.org):""}</span>`:""}
+  ${email?`<a href="mailto:${esc(email)}?subject=${encodeURIComponent("Spark: learning from "+(x.title||"your sprint"))}">${esc(email)}</a>`:""}${phone?`<a href="tel:${esc(phone.replace(/[^0-9+]/g,""))}">${esc(phone)}</a>`:""}</div>`;
+}
+function vLessons(){
+  if(S.spEdit) return spForm();
+  if(!S.gotSprints) return loadingView("Loading lessons");
+  const q=(S.spq||"").toLowerCase();
+  let list=(S.sprints||[]).filter(x=>(S.spFilter==="All"||x.outcome===S.spFilter)&&(!q||[x.title,x.org,x.challenge,x.lessons,(x.tags||[]).join(" ")].join(" ").toLowerCase().includes(q)));
+  list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const n=k=>(S.sprints||[]).filter(x=>k(x.outcome||"")).length;
+  return `<div class="row between" style="align-items:flex-end"><div class="stack" style="gap:6px;min-width:0;flex:1 1 360px"><div class="eyebrow">Lessons</div><h1>What we learned from past sprints</h1><p class="lede">Share innovation sprints, workshops and pilots your organisation has run, including the ones that didn't work. Failures teach as much as successes, and they save other members repeating them.</p></div><button class="btn primary" data-a="spNew">Share a sprint</button></div>
+  <div class="stats"><div class="stat"><div class="eyebrow">Shared</div><div class="n">${(S.sprints||[]).length}</div></div><div class="stat"><div class="eyebrow">Worked</div><div class="n">${n(o=>/^Worked/.test(o))}</div></div><div class="stat"><div class="eyebrow">Partly</div><div class="n">${n(o=>o==="Partly worked")}</div></div><div class="stat"><div class="eyebrow">Didn't work</div><div class="n">${n(o=>o==="Didn't work")}</div></div></div>
+  <div class="row between"><div class="row"><label class="small muted" for="spflt">Outcome</label><select id="spflt" style="width:auto">${["All",...SP_OUTCOMES].map(s=>`<option ${s===S.spFilter?"selected":""}>${esc(s)}</option>`).join("")}</select></div><label class="sr" for="spq">Search lessons</label><input id="spq" type="search" placeholder="Search lessons" value="${esc(S.spq||"")}" style="max-width:280px"></div>
+  ${list.length?`<div class="grid">${list.map(x=>`<a class="card" href="#lesson-${esc(x.id)}"><div class="cardtop"><h3>${esc(x.title)}</h3></div><div class="meta"><span>${esc(x.org||"")}</span>${x.when?`<span>·</span><span>${esc(x.when)}</span>`:""}</div><p class="small muted clamp3">${esc(x.lessons||x.challenge||"")}</p><div class="stack" style="gap:4px">${reviewBars(x,true)}</div><div class="row" style="margin-top:auto"><span class="chip ${spTone(x.outcome)}">${esc(x.outcome||"")}</span><span class="chip">${esc(x.format||"")}</span>${x.files?.length?`<span class="chip">📎 ${x.files.length}</span>`:""}</div></a>`).join("")}</div>`
+  :`<div class="empty"><h2>${(S.sprints||[]).length?"No lessons match":"No sprints shared yet"}</h2><p class="lede">Be the first: add a sprint, workshop or pilot your team has run, what happened and what you'd do differently.</p><button class="btn primary" data-a="spNew">Share a sprint</button></div>`}`;
+}
+function vLesson(id){
+  if(!S.gotSprints) return loadingView("Loading");
+  const x=(S.sprints||[]).find(s=>s.id===id); if(!x) return `<div class="empty"><h2>Not found</h2><p class="lede">It may have been removed.</p><a class="btn" href="#lessons">Back to lessons</a></div>`;
+  const mine=S.canEdit||(x.addedBy&&x.addedBy===S.me);
+  const rel=similar({id:"_sp",...spText(x)},3);
+  const sec=(t,v)=>v?`<div><div class="eyebrow">${t}</div><p style="white-space:pre-wrap">${esc(v)}</p></div>`:"";
+  return `<a class="btn ghost" href="#lessons" style="align-self:flex-start">← All lessons</a>
+  <div class="hero"><div class="stack" style="gap:10px;min-width:0"><div class="row"><span class="chip ${spTone(x.outcome)}">${esc(x.outcome||"")}</span><span class="chip">${esc(x.format||"")}</span><span class="small muted">${esc(x.org||"")}${x.when?" · "+esc(x.when):""}</span></div><h1>${esc(x.title)}</h1>${x.challenge?`<p class="lede">${esc(x.challenge)}</p>`:""}${x.tags?.length?`<div class="row">${x.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}</div>`:""}</div>
+  <div class="bigscore" style="align-items:stretch"><div class="stack" style="gap:10px;width:100%"><div class="eyebrow" style="color:#A6A6A6">Get in touch</div>${contactCard(x)}</div></div></div>
+  <div class="fwgrid"><section class="panel stack" style="gap:14px">${sec("What we tried",x.tried)}${sec("What worked",x.worked)}${sec("What didn't",x.didnt)}${sec("Lessons for other members",x.lessons)}${sec("What we'd do differently",x.again)}</section>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Standard review</div><h3>Desirability, feasibility, viability and responsibility</h3></div>${reviewBars(x,false)}</section></div>
+  ${(x.files?.length||x.links)?`<section class="panel stack" style="gap:10px"><h3>Shared files and links</h3>${filesList(x.files,false)}${x.links?`<ul class="files">${String(x.links).split(/\s+/).map(safeUrl).filter(Boolean).map(u=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//,"").slice(0,70))} ↗</a></li>`).join("")}</ul>`:""}</section>`:""}
+  ${rel.length?`<section class="panel stack" style="gap:8px"><h3>Related ideas in Spark</h3>${rel.map(({o})=>`<a href="#idea-${esc(o.id)}">${esc(o.title)}</a>`).join("")}</section>`:""}
+  <div class="row">${mine?`<button class="btn" data-a="spEdit" data-id="${esc(x.id)}">Edit</button>`:""}${S.canEdit?(S.confirm===x.id?`<span class="small">Remove this for everyone?</span><button class="btn danger" data-a="spDel" data-id="${esc(x.id)}">Remove</button><button class="btn ghost" data-a="noconfirm">Cancel</button>`:`<button class="btn ghost" data-a="confirm" data-id="${esc(x.id)}">Remove</button>`):""}</div>`;
+}
+function spForm(){
+  const f=S.spEdit;
+  const ta=(k,l,h,ph)=>`<label class="f" for="sp-${k}">${l}${h?`<span class="hint">${h}</span>`:""}<textarea id="sp-${k}" data-sp="${k}" placeholder="${esc(ph||"")}">${esc(f[k]||"")}</textarea></label>`;
+  return `<div class="stack" style="gap:6px"><div class="eyebrow">Lessons</div><h1>${f.id?"Edit sprint":"Share a sprint"}</h1><p class="lede">Be honest about what didn't work. That's the most useful part for other members.</p></div>
+  <form class="panel stack" id="spform" novalidate>
+   <div class="form2"><label class="f" for="sp-title">Name of the sprint or project<input id="sp-title" type="text" data-sp="title" value="${esc(f.title)}" required placeholder="e.g. Damp and mould design sprint"></label>
+   <label class="f" for="sp-org">Organisation<input id="sp-org" type="text" data-sp="org" value="${esc(f.org)}"></label></div>
+   <div class="form2"><label class="f" for="sp-when">When<input id="sp-when" type="text" data-sp="when" value="${esc(f.when)}" placeholder="e.g. July 2023"></label>
+   <label class="f" for="sp-format">Format<select id="sp-format" data-sp="format">${SP_FORMATS.map(o=>`<option ${o===f.format?"selected":""}>${esc(o)}</option>`).join("")}</select></label></div>
+   ${ta("challenge","The challenge","Ideally as a 'How might we…?' question")}
+   ${ta("tried","What you tried")}
+   <fieldset class="f"><legend>How did it go?</legend><div class="seg wrap" role="group">${SP_OUTCOMES.map(o=>`<button type="button" data-a="spOut" data-v="${esc(o)}" aria-pressed="${o===f.outcome}">${esc(o)}</button>`).join("")}</div></fieldset>
+   <div class="form2">${ta("worked","What worked")}${ta("didnt","What didn't work")}</div>
+   ${ta("lessons","Lessons for other members","The one or two things you'd tell another housing association before they start")}
+   ${ta("again","What you'd do differently next time")}
+   <label class="f" for="sp-tags">Topics<span class="hint">Comma separated, e.g. damp and mould, sensors, tenant engagement</span><input id="sp-tags" type="text" data-sp="tagsText" value="${esc(f.tagsText)}"></label>
+  </form>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Standard review</div><h3>Look back on it</h3><p class="small muted">Rate each from 1 (poor) to 5 (strong). The same four lenses are used for every sprint, so members can compare.</p></div>
+   ${SP_REVIEW.map(c=>`<div class="crit"><div class="stack" style="gap:2px;min-width:0"><b>${c.label}</b><span class="small muted">${c.q}</span><input type="text" data-spn="${c.k}" value="${esc(f.reviewNotes?.[c.k]||"")}" placeholder="Optional note" aria-label="${c.label} note"></div><div><div class="rate" role="group" aria-label="${c.label}">${[1,2,3,4,5].map(n=>`<button type="button" data-a="spRate" data-k="${c.k}" data-v="${n}" aria-pressed="${f.review?.[c.k]===n}">${n}</button>`).join("")}</div><div class="ratehint" aria-hidden="true"><span>Poor</span><span>Strong</span></div></div></div>`).join("")}
+  </section>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Get in touch</div><h3>Who can members contact to learn more?</h3></div>
+   <div class="form2"><label class="f" for="sp-cn">Name<input id="sp-cn" type="text" data-sp="contactName" value="${esc(f.contactName)}"></label><label class="f" for="sp-cr">Job title<input id="sp-cr" type="text" data-sp="contactRole" value="${esc(f.contactRole)}"></label></div>
+   <div class="form2"><label class="f" for="sp-ce">Work email<input id="sp-ce" type="email" data-sp="contactEmail" value="${esc(f.contactEmail)}"></label><label class="f" for="sp-cp">Phone <span class="hint">Optional</span><input id="sp-cp" type="tel" data-sp="contactPhone" value="${esc(f.contactPhone)}"></label></div>
+   <label class="check"><input type="checkbox" data-spc="contactOk" ${f.contactOk?"checked":""}> This person has agreed to their contact details being shared with anyone who uses Spark</label>
+  </section>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Share files</div><h3>Slides, reports, templates, photos</h3><p class="small muted">PDF, Word, PowerPoint, Excel, CSV or images, up to 25 MB each. Anyone with the Spark link can open them, so don't upload residents' personal data.</p></div>
+   ${filesList(f.files,true,"sp")}
+   <label class="btn" for="sp-file" style="align-self:flex-start">${S.busy.upload?'<span class="spin"></span> Uploading…':"Add files"}</label><input id="sp-file" type="file" multiple class="sr" data-upload="sp" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,image/*" ${S.busy.upload?"disabled":""}>
+   ${ta("links","Links","Web links to videos, Miro boards or articles, separated by spaces or new lines")}
+  </section>
+  <div class="row between"><button type="button" class="btn" data-a="spCancel">Cancel</button><button class="btn primary" data-a="spSave" ${S.busy.spSave?"disabled":""}>${S.busy.spSave?'<span class="spin"></span> Saving…':"Save and share"}</button></div>`;
+}
+async function spSave(){
+  const f=S.spEdit; if(!f.title?.trim()){ toast("Give the sprint a name"); return; }
+  if(!f.contactOk && (f.contactEmail||f.contactPhone)){ toast("Tick the consent box to share contact details, or clear them."); return; }
+  const id=f.id||("s-"+uid().slice(0,12));
+  const doc={id,title:f.title.trim(),org:(f.org||"").trim(),when:(f.when||"").trim(),format:f.format,challenge:f.challenge||"",tried:f.tried||"",outcome:f.outcome,worked:f.worked||"",didnt:f.didnt||"",lessons:f.lessons||"",again:f.again||"",
+    tags:String(f.tagsText||"").split(",").map(t=>t.trim()).filter(Boolean).slice(0,15),review:f.review||{},reviewNotes:f.reviewNotes||{},
+    contactName:(f.contactName||"").trim(),contactRole:(f.contactRole||"").trim(),contactEmail:(f.contactEmail||"").trim(),contactPhone:(f.contactPhone||"").trim(),contactOk:!!f.contactOk,
+    files:f.files||[],links:(f.links||"").trim(),createdAt:f.createdAt||Date.now(),updatedAt:Date.now(),addedBy:f.addedBy||S.me||null};
+  S.busy.spSave=true; render();
+  try{ await S.db.doc("sprints/"+id).set(doc); S.spEdit=null; toast("Thanks for sharing. Other members can now learn from it."); location.hash="lesson-"+id; }
+  catch(e){ toast("Could not save: "+(e?.message||"")); }
+  S.busy.spSave=false; render();
+}
+async function uploadFiles(input, target){
+  const files=[...(input.files||[])]; if(!files.length) return;
+  if(typeof window.sparkUpload!=="function"){ toast("Uploads aren't available here"); return; }
+  S.busy.upload=true; render();
+  for(const file of files){
+    if(file.size>25*1024*1024){ toast(file.name+" is over 25 MB"); continue; }
+    try{ const out=await window.sparkUpload(file);
+      if(target==="sp"){ S.spEdit.files=(S.spEdit.files||[]).concat([out]); }
+      else { const i=S.ideas.find(x=>x.id===target); if(i) await S.db.doc("ideas/"+target).update({files:(i.files||[]).concat([out])}); }
+    }catch(e){ toast("Couldn't upload "+file.name+": "+(e?.message||"")); }
+  }
+  S.busy.upload=false; render();
+}
+function ideaFiles(i){
+  return `<section class="panel stack" style="gap:10px"><div class="row between"><div style="min-width:0;flex:1 1 240px"><div class="eyebrow">Share</div><h3>Files for this idea</h3><p class="small muted">Business cases, slides, photos, templates. Anyone with the Spark link can open them, so don't upload residents' personal data.</p></div>
+  <label class="btn" for="if-${esc(i.id)}">${S.busy.upload?'<span class="spin"></span> Uploading…':"Add files"}</label><input id="if-${esc(i.id)}" type="file" multiple class="sr" data-upload="${esc(i.id)}" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,image/*" ${S.busy.upload?"disabled":""}></div>
+  ${filesList(i.files,S.canEdit,i.id)||`<p class="small muted">No files yet.</p>`}</section>`;
+}
+function ideaContact(i){
+  const c=String(i.contact||"").trim(); if(!c) return "";
+  const em=(c.match(/[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/i)||[])[0];
+  return `<section class="panel row between"><div style="min-width:0;flex:1 1 240px"><div class="eyebrow">Get in touch</div><h3>Want to learn more about this idea?</h3><p class="small">${esc(c)}${i.org?` · ${esc(i.org)}`:""}</p></div>${em?`<a class="btn primary" href="mailto:${esc(em)}?subject=${encodeURIComponent("Spark: "+(i.title||"your idea"))}">Email them</a>`:""}</section>`;
+}
+function sprintLessonsPanel(i){
+  const ss=similarSprints(i);
+  return `<div class="panel stack" style="gap:12px"><h3>Lessons from past sprints</h3>${ss.length?ss.map(({o})=>`<div><a href="#lesson-${esc(o.id)}"><b>${esc(o.title)}</b></a> <span class="chip ${spTone(o.outcome)}">${esc(o.outcome||"")}</span><div class="small muted">${esc(o.org||"")}${o.when?" · "+esc(o.when):""}</div>${o.lessons?`<p class="small">${esc(o.lessons.slice(0,220))}${o.lessons.length>220?"…":""}</p>`:""}</div>`).join(""):`<p class="muted small">No similar sprints shared yet. <a href="#lessons">Share one</a> your team has run.</p>`}</div>`;
+}
+document.addEventListener("input",e=>{ const t=e.target;
+  if(t.dataset.sp&&S.spEdit){ S.spEdit[t.dataset.sp]=t.value; }
+  if(t.dataset.spn&&S.spEdit){ S.spEdit.reviewNotes=S.spEdit.reviewNotes||{}; S.spEdit.reviewNotes[t.dataset.spn]=t.value; }
+  if(t.id==="spq"){ S.spq=t.value; render(); const el=$("#spq"); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } } });
+document.addEventListener("change",e=>{ const t=e.target;
+  if(t.dataset.sp&&S.spEdit){ S.spEdit[t.dataset.sp]=t.value; }
+  if(t.dataset.spc&&S.spEdit){ S.spEdit[t.dataset.spc]=t.checked; }
+  if(t.id==="spflt"){ S.spFilter=t.value; render(); }
+  if(t.dataset.upload){ uploadFiles(t, t.dataset.upload); } });
+document.addEventListener("submit",e=>{ if(e.target.id==="spform"){ e.preventDefault(); spSave(); } }, true);
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="spNew"){ S.spEdit=spBlank(); if(location.hash!=="#lessons") location.hash="lessons"; else render(); window.scrollTo(0,0); }
+  if(a==="spEdit"){ const x=S.sprints.find(s=>s.id===b.dataset.id); if(x){ S.spEdit=JSON.parse(JSON.stringify({...spBlank(),...x,tagsText:(x.tags||[]).join(", ")})); location.hash="lessons"; } }
+  if(a==="spCancel"){ S.spEdit=null; render(); }
+  if(a==="spSave") spSave();
+  if(a==="spOut"){ S.spEdit.outcome=b.dataset.v; b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); }
+  if(a==="spRate"){ const k=b.dataset.k,v=Number(b.dataset.v); S.spEdit.review=S.spEdit.review||{}; S.spEdit.review[k]=S.spEdit.review[k]===v?undefined:v; b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(Number(x.dataset.v)===S.spEdit.review[k]))); }
+  if(a==="spDel"){ S.db.doc("sprints/"+b.dataset.id).delete().then(()=>{ S.confirm=null; toast("Removed"); location.hash="lessons"; }).catch(()=>toast("Only editors can remove this")); }
+  if(a==="fileRm"){ const ix=Number(b.dataset.v), o=b.dataset.o; if(o==="sp"){ S.spEdit.files.splice(ix,1); render(); } else { const i=S.ideas.find(x=>x.id===o); if(i){ const fl=(i.files||[]).slice(); fl.splice(ix,1); S.db.doc("ideas/"+o).update({files:fl}).catch(()=>toast("Could not remove the file")); } } }
+});
+
 /* ---------- render & routing ---------- */
 function isEditing(){ const a=document.activeElement; return a && $("#main").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type!=="checkbox"; }
 function render(){
   const h=(location.hash||"#ideas").slice(1);
-  S.route = h.startsWith("idea-")?"idea":(["ideas","ideate","submit","frameworks","partners","learning"].includes(h)?h:"ideas");
-  S.ideaId = S.route==="idea"?h.slice(5):null;
-  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route)?"page":"false"));
+  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":(["ideas","ideate","submit","lessons","frameworks","partners","learning"].includes(h)?h:"ideas");
+  S.ideaId = S.route==="idea"?h.slice(5):S.route==="lesson"?h.slice(7):null;
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route==="lesson"?"lessons":S.route)?"page":"false"));
   const m=$("#main");
-  const html = S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
+  const html = S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
   m.innerHTML=`<div class="stack" style="gap:20px">${html}</div>`;
 }
 function refresh(){ if(isEditing()) S.dirty=true; else render(); }
@@ -1104,6 +1268,7 @@ render();
   db.collection("frameworks").onSnapshot(snap=>{ S.frameworks=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotFw=true; refresh(); }, ()=>{ S.gotFw=true; refresh(); });
   db.collection("ideas").onSnapshot(snap=>{ clearTimeout(giveUp); S.offline=false; const first=!S.gotIdeas; S.ideas=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotIdeas=true; refresh(); if(first) animate(); }, err=>{ clearTimeout(giveUp); S.gotIdeas=true; toast("Could not load ideas: "+(err?.message||"")); refresh(); });
   db.collection("partners").onSnapshot(snap=>{ S.partners=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotPartners=true; refresh(); }, ()=>{ S.gotPartners=true; refresh(); });
+  db.collection("sprints").onSnapshot(snap=>{ S.sprints=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotSprints=true; refresh(); }, ()=>{ S.gotSprints=true; refresh(); });
   db.doc("settings/main").onSnapshot(s=>{ S.settings=Object.assign({applyLearned:true}, s.exists?s.data():{}); refresh(); }, ()=>{});
 })();
 </script>

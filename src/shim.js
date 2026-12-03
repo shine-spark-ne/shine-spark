@@ -156,6 +156,15 @@
     return { json: j.json, sources: j.sources || [] };
   };
 
+  // Spark-only: share a file. Returns { name, url, size, type }.
+  async function upload(file) {
+    const t = await call("upload", { filename: file.name, type: file.type, size: file.size });
+    const r = await fetch(t.uploadUrl, { method: "PUT", headers: { "content-type": file.type, "x-upsert": "false" }, body: file });
+    if (!r.ok) { const e = new Error("Upload failed (" + r.status + ")"); e.code = "unavailable"; throw e; }
+    return { name: file.name, url: t.url, size: file.size, type: file.type, path: t.path };
+  }
+  window.sparkUpload = upload;
+
   window.claude = {
     use: async (name) => {
       await ready;
