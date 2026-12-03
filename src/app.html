@@ -257,6 +257,19 @@ label.check{display:flex;gap:10px;align-items:flex-start;font-size:.92rem}
 label.check input{width:auto;margin-top:4px}
 fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{font-weight:600;padding:0;margin-bottom:8px}
 .crit input[type=text]{margin-top:6px}
+
+/* stage gate */
+.gateseg{flex-wrap:wrap;border-radius:12px;align-self:start}
+.gateseg button{font-size:.82rem}
+.gateseg button.g-yes[aria-pressed="true"]{background:var(--good);color:#fff}
+.gateseg button.g-partly[aria-pressed="true"]{background:var(--warn);color:#fff}
+.gateseg button.g-no[aria-pressed="true"]{background:var(--bad);color:#fff}
+.gate-panel .crit{grid-template-columns:minmax(0,1fr) auto}
+@media (max-width:640px){ .gate-panel .crit{grid-template-columns:1fr} }
+
+/* methods */
+.stagelist{margin:0;padding-left:1.3em;display:grid;gap:4px}
+.stage-edit{border-top:1px solid var(--line);padding-top:12px}
 </style>
 
 <header class="top">
@@ -270,6 +283,7 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
       <a href="#ideate" data-r="ideate">Create an idea</a>
       <a href="#submit" data-r="submit">Submit an idea</a>
       <a href="#lessons" data-r="lessons">Lessons</a>
+      <a href="#methods" data-r="methods">Methods</a>
       <a href="#frameworks" data-r="frameworks">Frameworks</a>
       <a href="#partners" data-r="partners">Partners</a>
       <a href="#learning" data-r="learning">Learning</a>
@@ -329,7 +343,7 @@ const S = { db:null, user:null, sample:null, me:null, canEdit:false, ready:false
   frameworks:[], ideas:[], settings:{applyLearned:true}, gotFw:false, gotIdeas:false,
   route:"ideas", ideaId:null, step:1, draft:blankDraft(), busy:{}, fb:{}, filter:"All", sort:"newest",
   fwEdit:null, sprints:[], gotSprints:false, spEdit:null, spFilter:"All", spq:"", partners:[], gotPartners:false, pEdit:null, pFilter:"All", pq:"", confirm:null, dirty:false, err:null };
-function blankDraft(){ return {title:"",org:"",problem:"",idea:"",beneficiaries:"",budget:"Not sure yet",timescale:"Not sure yet",contact:"",ratings:{},aiRatings:{},aiRationale:{},example:false}; }
+function blankDraft(){ return {title:"",org:"",problem:"",idea:"",beneficiaries:"",budget:"Not sure yet",timescale:"Not sure yet",contact:"",ratings:{},aiRatings:{},aiRationale:{},gate:{},methodId:"",example:false}; }
 try{ const d = JSON.parse(localStorage.getItem("shine-draft")||"null"); if(d && typeof d==="object") S.draft = Object.assign(blankDraft(), d); }catch(e){}
 function saveDraft(){ try{ localStorage.setItem("shine-draft", JSON.stringify(S.draft)); }catch(e){} }
 
@@ -460,7 +474,7 @@ function templatePlan(idea, res, ms){
 }
 async function makePlan(idea){
   const L=useL(learn()); const res=overall(idea.ratings||{}, L); const ms=methods(idea.ratings||{}, res.per); const b=band(res.score,res.per);
-  let plan=null, source="template";
+  let plan=null, source="template"; const own=idea.methodId?methodById(idea.methodId):null;
   if(S.sample){
     const sims=similar(idea).map(({o})=>`- "${o.title}" (${o.status||"Submitted"}${o.outcome?.rating?`, outcome ${o.outcome.rating}/5`:""})${o.outcome?.lessons?`: lessons: ${o.outcome.lessons}`:""}${o.outcome?.planUseful?`; plan was ${o.outcome.planUseful==="yes"?"useful":o.outcome.planUseful==="partly"?"partly useful":"not useful"}`:""}`).join("\n");
     const mp=matchPartners(idea,5).map(({p})=>`- ${p.name} (${p.type}, ${p.relationship})${p.notes?`: ${p.notes}`:""}`).join("\n");
@@ -477,18 +491,22 @@ ASSESSMENT
 Overall ${res.score}/100, recommendation: ${b.name}
 ${scores}
 
-RECOMMENDED METHODOLOGIES
-${ms.map(m=>`- ${m.name}: ${m.why}`).join("\n")}
+STAGE GATE (desirable / feasible / viable): ${GATE.map(c=>`${c.label}: ${idea.gate?.[c.k]?.v||"not assessed"}${idea.gate?.[c.k]?.note?` (${idea.gate[c.k].note})`:""}`).join("; ")}. ${gateResult(idea.gate).pass?"It has passed the gate, so plan for delivery.":"It has NOT passed the gate: the plan must first gather evidence on the lenses that are unsure, unassessed or no, with a clear go/no-go gate before delivery."}
+
+${own?`THE ORGANISATION'S OWN METHODOLOGY: "${own.name}"${own.org?` (${own.org})`:""}. FOLLOW IT. Use its stages as the phases, in the same order and with the same names, and include each stage's gate as the deliverable or exit check. Fit the activities to this idea.
+${own.stages.map((x,n)=>`${n+1}. ${x.name}${x.goal?`: ${x.goal}`:""}${x.activities?.length?`\n   Activities: ${x.activities.join("; ")}`:""}${x.gate?`\n   Gate: ${x.gate}`:""}`).join("\n")}
+${own.summary?`About it: ${own.summary}`:""}`:`RECOMMENDED METHODOLOGIES
+${ms.map(m=>`- ${m.name}: ${m.why}`).join("\n")}`}
 ${sims?`\nSIMILAR PAST IDEAS (learn from these)\n${sims}\n`:""}${lessons?`\nLESSONS FROM DELIVERED SHINE IDEAS\n${lessons}\n`:""}${spl?`\nPAST SPRINTS AND PILOTS BY MEMBERS (avoid what failed, build on what worked, and suggest contacting the team)\n${spl}\n`:""}${mp?`\nPARTNERS IN THE SHINE DIRECTORY THAT MATCH (name them in the plan where useful)\n${mp}\n`:""}
 SHINE OneMap (a shared GIS map of 188,000+ homes from 10 North East providers) is available to members: reference it where location, targeting or finding neighbouring stock matters.
 Return only JSON with this shape:
 {"summary":"2-3 sentences","phases":[{"name":"","weeks":"e.g. Weeks 1-2","goal":"","activities":["3-5 items"],"deliverable":""}],"first_two_weeks":["5-7 concrete actions"],"team":[{"role":"","responsibility":""}],"success_measures":["3-5 measurable"],"risks":[{"risk":"","mitigation":""}],"shine_collaboration":"one or two sentences on how SHINE members could help or reuse this"}
-Use 4-5 phases.`;
+${own?`Use exactly ${own.stages.length} phases, one per stage of their methodology.`:"Use 4-5 phases."}`;
     try{ plan=await S.sample.json(prompt,{modelTier:"default"}); if(!plan||!Array.isArray(plan.phases)) throw new Error("shape"); source="claude"; }
     catch(e){ plan=null; if(e?.code==="rate_limited") toast("Claude is busy, so a template plan was used."); }
   }
-  if(!plan) plan=templatePlan(idea,res,ms);
-  return {plan:sanitizePlan(plan), planSource:source, methods:ms, planAt:Date.now(), scoreAtPlan:res.score};
+  if(!plan){ plan=templatePlan(idea,res,ms); if(own) plan.phases=own.stages.map(x=>({name:x.name,weeks:"",goal:x.goal||"",activities:(x.activities||[]).length?x.activities:["Agree what this stage needs for this idea"],deliverable:x.gate?("Gate: "+x.gate):""})); }
+  return {plan:sanitizePlan(plan), planSource:source, planMethod:own?own.name:"", methods:ms, planAt:Date.now(), scoreAtPlan:res.score};
 }
 function sanitizePlan(p){ const s=v=>String(v??"").slice(0,600), arr=(a,n=12)=>Array.isArray(a)?a.slice(0,n):[];
   return { summary:s(p.summary), phases:arr(p.phases,7).map(x=>({name:s(x.name),weeks:s(x.weeks),goal:s(x.goal),activities:arr(x.activities,8).map(s),deliverable:s(x.deliverable)})),
@@ -500,7 +518,7 @@ async function submitIdea(){
   const d=S.draft; if(!S.db){ toast("Saving needs you to be signed in to claude.ai."); return; }
   S.busy.submit=true; render();
   const id=uid(); const doc={ id, title:d.title.trim(), org:d.org.trim(), problem:d.problem.trim(), idea:d.idea.trim(), beneficiaries:d.beneficiaries.trim(), budget:d.budget, timescale:d.timescale, contact:d.contact.trim(),
-    ratings:{...d.ratings}, aiRatings:{...d.aiRatings}, aiRationale:{...d.aiRationale}, status:"Submitted", createdAt:Date.now(), submittedBy:S.me||null, example:!!d.example };
+    ratings:{...d.ratings}, aiRatings:{...d.aiRatings}, aiRationale:{...d.aiRationale}, gate:d.gate||{}, methodId:d.methodId||"", status:"Submitted", createdAt:Date.now(), submittedBy:S.me||null, example:!!d.example };
   try{
     const res=overall(doc.ratings, useL(learn())); doc.scoreAtSubmit=res.score;
     await S.db.doc("ideas/"+id).set(doc);
@@ -512,7 +530,7 @@ async function submitIdea(){
   S.busy.submit=false; delete S.busy["plan-"+id]; render();
 }
 async function regenPlan(id){ const i=S.ideas.find(x=>x.id===id); if(!i) return; S.busy["plan-"+id]=true; render(); try{ const p=await makePlan(i); await S.db.doc("ideas/"+id).update(p); toast("Plan updated"); }catch(e){ toast("Could not update the plan"); } delete S.busy["plan-"+id]; render(); }
-async function saveFeedback(id){ const f=S.fb[id]; if(!f) return; try{ await S.db.doc("ideas/"+id).update({status:f.status, outcome:{rating:f.rating?Number(f.rating):null, planUseful:f.planUseful||null, lessons:(f.lessons||"").trim(), updatedAt:Date.now()}}); delete S.fb[id]; toast("Feedback saved. The app will learn from it."); }catch(e){ toast("Could not save feedback: "+(e?.message||"")); } render(); }
+async function saveFeedback(id){ const f=S.fb[id]; if(!f) return; const gi=S.ideas.find(x=>x.id===id); if(["In delivery","Delivered"].includes(f.status) && !["In delivery","Delivered"].includes(gi?.status) && !gateResult(gi?.gate).pass){ toast("This idea hasn't passed the stage gate yet. Mark it desirable, feasible and viable, with evidence, first."); document.querySelector(".gate-panel")?.scrollIntoView({behavior:"smooth",block:"center"}); return; } try{ await S.db.doc("ideas/"+id).update({status:f.status, outcome:{rating:f.rating?Number(f.rating):null, planUseful:f.planUseful||null, lessons:(f.lessons||"").trim(), updatedAt:Date.now()}}); delete S.fb[id]; toast("Feedback saved. The app will learn from it."); }catch(e){ toast("Could not save feedback: "+(e?.message||"")); } render(); }
 async function deleteIdea(id){ try{ await S.db.doc("ideas/"+id).delete(); S.confirm=null; location.hash="ideas"; toast("Idea deleted"); }catch(e){ toast("You don't have permission to delete ideas"); } }
 async function loadStarter(){ try{ for(const f of STARTER) await S.db.doc("frameworks/"+f.id).set(f); toast("Starter frameworks loaded"); }catch(e){ toast("Only editors can change frameworks"); } }
 async function saveFw(fw){ try{ await S.db.doc("frameworks/"+fw.id).set(fw); S.fwEdit=null; toast("Framework saved"); }catch(e){ toast("Only editors can change frameworks"); } render(); }
@@ -586,7 +604,8 @@ function vSubmit(){
     <div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span></div></div></div>
     ${missing?`<div class="banner">${missing} item${missing>1?"s are":" is"} not scored yet. Unscored items are left out of the score.</div>`:""}
     <div class="fwgrid">${fws.map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
-    <div class="panel stack"><h3>Suggested way of working</h3>${methods(d.ratings,res.per).map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
+    ${gatePanel(d.gate,"draft",true)}
+    <div class="panel stack"><h3>Way of working</h3>${methodPicker(d.methodId,"draft")}${d.methodId&&methodById(d.methodId)?methodStages(methodById(d.methodId)):methods(d.ratings,res.per).map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
     <div class="row between"><button class="btn" data-a="step" data-v="2">Back to scoring</button><button class="btn primary" data-a="submit" ${S.busy.submit||!d.title.trim()?"disabled":""}>${S.busy.submit?'<span class="spin"></span> Saving…':"Submit and build my plan"}</button></div>`;
 }
 function rateRow(c,d){ const v=d.ratings[c.k], ai=d.aiRatings[c.k], why=d.aiRationale[c.k];
@@ -605,8 +624,9 @@ function vIdea(id){
    <div class="row small muted"><span>Who benefits: ${esc(i.beneficiaries||"–")}</span><span>Budget: ${esc(i.budget)}</span><span>Timescale: ${esc(i.timescale)}</span></div></div>
    <div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span>${i.scoreAtSubmit!=null&&i.scoreAtSubmit!==res.score?`<p class="small" style="margin-top:8px;opacity:.75">${i.scoreAtSubmit} when submitted. Changed as frameworks and learning updated.</p>`:""}</div></div></div>
   <div class="fwgrid">${activeFw().map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
-  <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Claude":"Template plan"}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
-   <div class="panel stack"><h3>Way of working</h3>${ms.map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
+  ${gatePanel(S.gateEdit?.[id]||i.gate, id, true)}
+  <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Claude":"Template plan"}</span>`:""}${p&&i.planMethod?`<span class="chip">Follows ${esc(i.planMethod)}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
+   <div class="panel stack"><h3>Way of working</h3>${methodPicker(i.methodId,id)}${i.methodId&&methodById(i.methodId)?methodStages(methodById(i.methodId)):ms.map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
    ${p?`<p class="lede">${esc(p.summary)}</p>
    <div class="phases">${p.phases.map(ph=>`<div class="phase"><div><div class="wk">${esc(ph.weeks)}</div><b>${esc(ph.name)}</b></div><div class="stack" style="gap:6px;min-width:0"><p>${esc(ph.goal)}</p><ul>${ph.activities.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>${ph.deliverable?`<p class="small muted">Deliverable: ${esc(ph.deliverable)}</p>`:""}</div></div>`).join("")}</div>
    <div class="fwgrid"><div class="panel"><h3>Your first two weeks</h3><ul>${p.first_two_weeks.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>
@@ -619,7 +639,7 @@ function vIdea(id){
   ${helpSection(i)}
   ${ideaFiles(i)}
   <section class="panel stack" id="fb"><div><div class="eyebrow">Teach the app</div><h3>Progress and outcome</h3><p class="small muted">Update this as the project moves. Outcomes recalibrate the scoring weights, and lessons feed into future plans.</p></div>
-   <div class="form2"><label class="f" for="fb-status">Status<select id="fb-status" data-fb="status">${STATUSES.map(s=>`<option ${s===f.status?"selected":""}>${s}</option>`).join("")}</select></label>
+   <div class="form2"><label class="f" for="fb-status">Status${gateResult(i.gate).pass?"":`<span class="hint">"In delivery" unlocks once the stage gate is passed</span>`}<select id="fb-status" data-fb="status">${STATUSES.map(s=>`<option ${s===f.status?"selected":""}>${s}</option>`).join("")}</select></label>
    <label class="f" for="fb-rating">How well did it turn out?<select id="fb-rating" data-fb="rating"><option value="">Too early to say</option>${[["1","1 · Poor"],["2","2 · Below hopes"],["3","3 · As expected"],["4","4 · Good"],["5","5 · Excellent"]].map(([v,t])=>`<option value="${v}" ${String(f.rating)===v?"selected":""}>${t}</option>`).join("")}</select></label></div>
    <label class="f" for="fb-useful">Was the starter plan useful?<select id="fb-useful" data-fb="planUseful"><option value="">Not used yet</option>${[["yes","Yes"],["partly","Partly"],["no","No"]].map(([v,t])=>`<option value="${v}" ${f.planUseful===v?"selected":""}>${t}</option>`).join("")}</select></label>
    <label class="f" for="fb-lessons">Lessons learned<textarea id="fb-lessons" data-fb="lessons" placeholder="What worked, what you'd do differently, what other members should know">${esc(f.lessons)}</textarea></label>
@@ -1140,6 +1160,7 @@ async function uploadFiles(input, target){
     if(file.size>25*1024*1024){ toast(file.name+" is over 25 MB"); continue; }
     try{ const out=await window.sparkUpload(file);
       if(target==="sp"){ S.spEdit.files=(S.spEdit.files||[]).concat([out]); }
+      else if(target==="md"){ S.mdEdit.files=(S.mdEdit.files||[]).concat([out]); }
       else { const i=S.ideas.find(x=>x.id===target); if(i) await S.db.doc("ideas/"+target).update({files:(i.files||[]).concat([out])}); }
     }catch(e){ toast("Couldn't upload "+file.name+": "+(e?.message||"")); }
   }
@@ -1177,18 +1198,132 @@ document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(
   if(a==="spOut"){ S.spEdit.outcome=b.dataset.v; b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); }
   if(a==="spRate"){ const k=b.dataset.k,v=Number(b.dataset.v); S.spEdit.review=S.spEdit.review||{}; S.spEdit.review[k]=S.spEdit.review[k]===v?undefined:v; b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(Number(x.dataset.v)===S.spEdit.review[k]))); }
   if(a==="spDel"){ S.db.doc("sprints/"+b.dataset.id).delete().then(()=>{ S.confirm=null; toast("Removed"); location.hash="lessons"; }).catch(()=>toast("Only editors can remove this")); }
-  if(a==="fileRm"){ const ix=Number(b.dataset.v), o=b.dataset.o; if(o==="sp"){ S.spEdit.files.splice(ix,1); render(); } else { const i=S.ideas.find(x=>x.id===o); if(i){ const fl=(i.files||[]).slice(); fl.splice(ix,1); S.db.doc("ideas/"+o).update({files:fl}).catch(()=>toast("Could not remove the file")); } } }
+  if(a==="fileRm"){ const ix=Number(b.dataset.v), o=b.dataset.o; if(o==="sp"){ S.spEdit.files.splice(ix,1); render(); } else if(o==="md"){ S.mdEdit.files.splice(ix,1); render(); } else { const i=S.ideas.find(x=>x.id===o); if(i){ const fl=(i.files||[]).slice(); fl.splice(ix,1); S.db.doc("ideas/"+o).update({files:fl}).catch(()=>toast("Could not remove the file")); } } }
+});
+
+/* ---------- your own methodology ---------- */
+function mdBlank(){ return {id:"",name:"",org:"",summary:"",sourceText:"",stages:[{name:"",goal:"",activities:"",gate:""}],files:[]}; }
+function methodById(id){ return (S.methods||[]).find(m=>m.id===id); }
+function stagesFromDoc(st){ return (Array.isArray(st)?st:[]).slice(0,12).map(x=>({name:String(x.name||"").slice(0,120),goal:String(x.goal||"").slice(0,400),activities:(Array.isArray(x.activities)?x.activities:String(x.activities||"").split("\n")).map(a=>String(a).trim()).filter(Boolean).slice(0,10).join("\n"),gate:String(x.gate||"").slice(0,300)})); }
+const MD_PROMPT=`You are helping a UK social housing organisation turn its own project or innovation methodology into a clear set of stages that a delivery plan can follow.
+Read the methodology and return only JSON: {"name":"the methodology's own name","summary":"2 sentences on what it is and when to use it","stages":[{"name":"the stage name exactly as the methodology calls it","goal":"what the stage is for","activities":["3-6 key activities or required outputs"],"gate":"the approval, review or exit criteria at the end of the stage, or empty"}]}
+Keep the methodology's own stage names, order and terminology. Don't add stages it doesn't have. If it has templates or required documents, put them in activities.`;
+async function mdRead(fromFile){
+  const f=S.mdEdit; if(!S.sample){ toast("Claude isn't available here"); return; }
+  const file=(f.files||[]).find(x=>/\.(pdf|docx|pptx|txt|md|csv)$/i.test(x.name||""));
+  if(fromFile&&!file){ toast("Upload a PDF, Word (.docx), PowerPoint (.pptx) or text file first"); return; }
+  if(!fromFile&&!String(f.sourceText||"").trim()){ toast("Paste your methodology text first"); return; }
+  S.busy.mdRead=true; render();
+  try{
+    const out = fromFile ? await S.sample.doc(MD_PROMPT, file.url) : await S.sample.json(MD_PROMPT+"\n\nMETHODOLOGY\n"+String(f.sourceText).slice(0,40000),{modelTier:"default"});
+    const st=stagesFromDoc(out?.stages); if(!st.length) throw new Error("no stages");
+    f.stages=st; if(!f.name) f.name=String(out.name||"").slice(0,120); if(!f.summary) f.summary=String(out.summary||"").slice(0,600);
+    toast("Claude read it and drafted "+st.length+" stages. Check them before saving.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Claude couldn't read that: "+(e?.message||"try pasting the text instead")); }
+  S.busy.mdRead=false; render();
+}
+async function mdSave(){
+  const f=S.mdEdit; if(!f.name.trim()){ toast("Give the methodology a name"); return; }
+  const stages=f.stages.map(x=>({name:x.name.trim(),goal:x.goal.trim(),activities:String(x.activities||"").split("\n").map(a=>a.trim()).filter(Boolean),gate:(x.gate||"").trim()})).filter(x=>x.name);
+  if(!stages.length){ toast("Add at least one stage, or let Claude read your document"); return; }
+  const id=f.id||uid();
+  const doc={id,name:f.name.trim(),org:f.org.trim(),summary:f.summary.trim(),sourceText:String(f.sourceText||"").slice(0,40000),stages,files:f.files||[],createdAt:f.createdAt||Date.now(),updatedAt:Date.now(),addedBy:f.addedBy||S.me||null};
+  S.busy.mdSave=true; render();
+  try{ await S.db.doc("methods/"+id).set(doc); S.mdEdit=null; toast("Saved. You can now choose it for any idea."); }catch(e){ toast("Could not save: "+(e?.message||"")); }
+  S.busy.mdSave=false; render();
+}
+function mdForm(){
+  const f=S.mdEdit;
+  return `<div class="stack" style="gap:6px"><div class="eyebrow">Methods</div><h1>${f.id?"Edit methodology":"Add your own methodology"}</h1><p class="lede">Upload your organisation's project or innovation method. Spark plans will then follow your stages, names and gates instead of its own.</p></div>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Step 1</div><h3>Upload or paste it</h3><p class="small muted">Claude can read PDF, Word (.docx), PowerPoint (.pptx) or text files up to 25 MB. Anyone with the Spark link can open uploaded files, so leave out anything confidential.</p></div>
+   ${filesList(f.files,true,"md")}
+   <div class="row"><label class="btn" for="md-file">${S.busy.upload?'<span class="spin"></span> Uploading…':"Upload a file"}</label><input id="md-file" type="file" class="sr" data-upload="md" accept=".pdf,.docx,.pptx,.txt,.md,.csv" ${S.busy.upload?"disabled":""}>
+   <button type="button" class="btn primary" data-a="mdReadFile" ${S.busy.mdRead||!(f.files||[]).length?"disabled":""}>${S.busy.mdRead?'<span class="spin"></span> Reading…':"Read the file with Claude"}</button></div>
+   <label class="f" for="md-src">Or paste the text<span class="hint">For example the stages from your project management handbook</span><textarea id="md-src" data-md="sourceText" rows="5">${esc(f.sourceText||"")}</textarea></label>
+   <div><button type="button" class="btn" data-a="mdReadText" ${S.busy.mdRead?"disabled":""}>Turn the text into stages</button></div>
+  </section>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Step 2</div><h3>Check the stages</h3><p class="small muted">Plans will use these stages in this order. Edit anything Claude got wrong.</p></div>
+   <div class="form2"><label class="f" for="md-name">Name<input id="md-name" type="text" data-md="name" value="${esc(f.name)}" placeholder="e.g. North Star Innovation Lifecycle"></label><label class="f" for="md-org">Organisation<input id="md-org" type="text" data-md="org" value="${esc(f.org)}"></label></div>
+   <label class="f" for="md-sum">Summary<textarea id="md-sum" data-md="summary" rows="2">${esc(f.summary)}</textarea></label>
+   ${f.stages.map((x,ix)=>`<div class="stage-edit stack" style="gap:8px"><div class="row between"><b>Stage ${ix+1}</b><span class="row" style="gap:4px"><button type="button" class="btn ghost" data-a="mdUp" data-v="${ix}" ${ix?"":"disabled"} aria-label="Move stage ${ix+1} up">↑</button><button type="button" class="btn ghost" data-a="mdRm" data-v="${ix}" aria-label="Remove stage ${ix+1}">Remove</button></span></div>
+    <div class="form2"><label class="f">Stage name<input type="text" data-mds="${ix}" data-k="name" value="${esc(x.name)}"></label><label class="f">Goal<input type="text" data-mds="${ix}" data-k="goal" value="${esc(x.goal)}"></label></div>
+    <div class="form2"><label class="f">Activities and outputs<span class="hint">One per line</span><textarea rows="3" data-mds="${ix}" data-k="activities">${esc(x.activities)}</textarea></label><label class="f">Gate at the end<span class="hint">Who approves, and what they need to see</span><textarea rows="3" data-mds="${ix}" data-k="gate">${esc(x.gate)}</textarea></label></div></div>`).join("")}
+   <div><button type="button" class="btn" data-a="mdAdd">Add a stage</button></div>
+  </section>
+  <div class="row between"><button type="button" class="btn" data-a="mdCancel">Cancel</button><button type="button" class="btn primary" data-a="mdSave" ${S.busy.mdSave?"disabled":""}>${S.busy.mdSave?'<span class="spin"></span> Saving…':"Save methodology"}</button></div>`;
+}
+function vMethods(){
+  if(S.mdEdit) return mdForm();
+  const ms=S.methods||[];
+  return `<div class="row between"><div class="stack" style="gap:6px;min-width:0;flex:1 1 320px"><div class="eyebrow">Methods</div><h1>Delivery methodologies</h1><p class="lede">After an idea is created and scored, its starter plan can follow Spark's suggested approach or your organisation's own methodology. Upload yours here.</p></div><button class="btn primary" data-a="mdNew">Add your methodology</button></div>
+  ${ms.length?`<div class="cards">${ms.map(m=>`<article class="panel stack" style="gap:8px"><div class="eyebrow">${esc(m.org||"Member methodology")}</div><h3>${esc(m.name)}</h3>${m.summary?`<p class="small muted">${esc(m.summary)}</p>`:""}
+    <ol class="small stagelist">${m.stages.map(x=>`<li><b>${esc(x.name)}</b>${x.goal?`: ${esc(x.goal)}`:""}</li>`).join("")}</ol>
+    ${filesList(m.files,false,m.id)}
+    <div class="row"><button class="btn" data-a="mdEdit" data-id="${esc(m.id)}">Edit</button>${S.canEdit?`<button class="btn ghost danger" data-a="mdDel" data-id="${esc(m.id)}">Delete</button>`:""}</div></article>`).join("")}</div>`
+   :`<div class="panel stack"><h3>No methodologies yet</h3><p class="muted">Add your organisation's stage-gate process, project handbook or innovation lifecycle. Claude reads the document and turns it into stages that plans will follow.</p></div>`}
+  <div class="panel stack" style="gap:6px"><h3>Spark's built-in approach</h3><p class="small muted">If you don't choose one, Spark suggests methods from the idea's scores: design sprints and Lean Startup for bold ideas, Scrum pilots for adjacent ones, Kanban for core improvements, plus Double Diamond with tenants, MoSCoW and stage gates where risk is high.</p></div>`;
+}
+function methodPicker(cur, owner){
+  const ms=S.methods||[];
+  return `<label class="f" for="mp-${esc(owner)}">Plan follows<select id="mp-${esc(owner)}" data-mpick="${esc(owner)}"><option value="">Spark's suggested approach</option>${ms.map(m=>`<option value="${esc(m.id)}" ${m.id===cur?"selected":""}>${esc(m.name)}${m.org?` (${esc(m.org)})`:""}</option>`).join("")}</select><span class="hint">${ms.length?"":"No methodologies uploaded yet. "}<a href="#methods">Upload your own methodology</a></span></label>`;
+}
+function methodStages(m){ return `<div class="method"><b>${esc(m.name)}</b>${m.org?` <span class="small muted">· ${esc(m.org)}</span>`:""}<ol class="small stagelist">${m.stages.map(x=>`<li><b>${esc(x.name)}</b>${x.gate?` <span class="muted">(gate: ${esc(x.gate)})</span>`:""}</li>`).join("")}</ol></div>`; }
+document.addEventListener("input",e=>{ const t=e.target; if(!S.mdEdit) return;
+  if(t.dataset.md){ S.mdEdit[t.dataset.md]=t.value; }
+  if(t.dataset.mds){ S.mdEdit.stages[Number(t.dataset.mds)][t.dataset.k]=t.value; } });
+document.addEventListener("change",e=>{ const t=e.target; if(!t.dataset.mpick) return; const o=t.dataset.mpick, v=t.value;
+  if(o==="draft"){ S.draft.methodId=v; saveDraft(); render(); }
+  else { S.db.doc("ideas/"+o).update({methodId:v}).then(()=>toast(v?"Saved. Redraft the plan to follow "+(methodById(v)?.name||"this methodology")+".":"Saved. Redraft the plan to use Spark's approach.")).catch(()=>toast("Could not save")); } });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="mdNew"){ S.mdEdit=mdBlank(); if(location.hash!=="#methods") location.hash="methods"; else render(); window.scrollTo(0,0); }
+  if(a==="mdEdit"){ const m=methodById(b.dataset.id); if(m){ S.mdEdit={...mdBlank(),...JSON.parse(JSON.stringify(m)),stages:stagesFromDoc(m.stages)}; render(); window.scrollTo(0,0); } }
+  if(a==="mdCancel"){ S.mdEdit=null; render(); }
+  if(a==="mdSave") mdSave();
+  if(a==="mdReadFile") mdRead(true);
+  if(a==="mdReadText") mdRead(false);
+  if(a==="mdAdd"){ S.mdEdit.stages.push({name:"",goal:"",activities:"",gate:""}); render(); }
+  if(a==="mdRm"){ S.mdEdit.stages.splice(Number(b.dataset.v),1); if(!S.mdEdit.stages.length) S.mdEdit.stages.push({name:"",goal:"",activities:"",gate:""}); render(); }
+  if(a==="mdUp"){ const ix=Number(b.dataset.v), st=S.mdEdit.stages; [st[ix-1],st[ix]]=[st[ix],st[ix-1]]; render(); }
+  if(a==="mdDel"){ S.db.doc("methods/"+b.dataset.id).delete().then(()=>toast("Removed")).catch(()=>toast("Only editors can remove this")); }
+});
+
+/* ---------- stage gate: desirability, feasibility, viability ---------- */
+const GATE = [
+  {k:"desirability", label:"Desirable", q:"Do residents or staff actually want this? What evidence do you have: complaints, tenant voice, interviews, a test?"},
+  {k:"feasibility", label:"Feasible", q:"Can we deliver it with the skills, technology, data, partners and time we have?"},
+  {k:"viability", label:"Viable", q:"Is it affordable and sustainable? Is there a budget holder, and does the value outweigh the cost?"},
+];
+const GATE_OPTS=[["yes","Yes, with evidence"],["partly","Partly or unsure"],["no","No"]];
+function gateResult(g){
+  g=g||{}; const vals=GATE.map(c=>g[c.k]?.v||"");
+  if(vals.every(v=>!v)) return {pass:false,label:"Not assessed yet",tone:"",done:false};
+  if(vals.includes("no")) return {pass:false,label:"Rethink before going further",tone:"bad",done:true};
+  if(vals.every(v=>v==="yes")) return {pass:true,label:"Passed: ready to move into delivery",tone:"good",done:true};
+  return {pass:false,label:"Not yet: test and gather evidence first",tone:"warn",done:vals.every(Boolean)};
+}
+function gatePanel(g, owner, editable){
+  g=g||{}; const r=gateResult(g);
+  return `<section class="panel stack gate-panel" style="gap:12px"><div class="row between"><div style="min-width:0;flex:1 1 280px"><div class="eyebrow">Stage gate</div><h3>Desirable, feasible, viable?</h3><p class="small muted">An idea moves into delivery only when it passes all three. Until then, run a small test or pilot to gather the evidence.</p></div><span class="chip ${r.tone}">${esc(r.label)}</span></div>
+  ${GATE.map(c=>{ const cur=g[c.k]||{}; return `<div class="crit"><div class="stack" style="gap:2px;min-width:0"><b>${c.label}</b><span class="small muted">${c.q}</span>${editable?`<input type="text" data-gnote="${c.k}" data-o="${esc(owner)}" value="${esc(cur.note||"")}" placeholder="Evidence or reason" aria-label="${c.label} evidence">`:(cur.note?`<span class="small">${esc(cur.note)}</span>`:"")}</div>
+   <div class="seg gateseg" role="group" aria-label="${c.label}">${GATE_OPTS.map(([v,t])=>`<button type="button" ${editable?`data-a="gate" data-k="${c.k}" data-v="${v}" data-o="${esc(owner)}"`:"disabled"} aria-pressed="${cur.v===v}" class="g-${v}">${t}</button>`).join("")}</div></div>`; }).join("")}
+  ${editable&&owner!=="draft"?`<div class="row" style="justify-content:flex-end"><button class="btn primary" data-a="gateSave" data-id="${esc(owner)}">Save gate review</button></div>`:""}</section>`;
+}
+function gateFor(owner){ if(owner==="draft"){ S.draft.gate=S.draft.gate||{}; return S.draft.gate; } S.gateEdit=S.gateEdit||{}; if(!S.gateEdit[owner]){ const i=S.ideas.find(x=>x.id===owner); S.gateEdit[owner]=JSON.parse(JSON.stringify(i?.gate||{})); } return S.gateEdit[owner]; }
+document.addEventListener("input",e=>{ const t=e.target; if(t.dataset.gnote){ const g=gateFor(t.dataset.o); g[t.dataset.gnote]=Object.assign({},g[t.dataset.gnote],{note:t.value}); if(t.dataset.o==="draft") saveDraft(); } });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return;
+  if(b.dataset.a==="gate"){ const o=b.dataset.o, g=gateFor(o), k=b.dataset.k; const cur=g[k]||{}; g[k]={...cur, v: cur.v===b.dataset.v?"":b.dataset.v}; if(o==="draft") saveDraft(); render(); }
+  if(b.dataset.a==="gateSave"){ const id=b.dataset.id; const g=gateFor(id); S.db.doc("ideas/"+id).update({gate:{...g, updatedAt:Date.now()}}).then(()=>{ delete S.gateEdit[id]; toast(gateResult(g).pass?"Gate passed. This idea can move into delivery.":"Gate review saved."); }).catch(e=>toast("Could not save: "+(e?.message||""))); }
 });
 
 /* ---------- render & routing ---------- */
 function isEditing(){ const a=document.activeElement; return a && $("#main").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type!=="checkbox"; }
 function render(){
   const h=(location.hash||"#ideas").slice(1);
-  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":(["ideas","ideate","submit","lessons","frameworks","partners","learning"].includes(h)?h:"ideas");
+  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":(["ideas","ideate","submit","lessons","methods","frameworks","partners","learning"].includes(h)?h:"ideas");
   S.ideaId = S.route==="idea"?h.slice(5):S.route==="lesson"?h.slice(7):null;
   document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route==="lesson"?"lessons":S.route)?"page":"false"));
   const m=$("#main");
-  const html = S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
+  const html = S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="methods"?vMethods():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
   m.innerHTML=`<div class="stack" style="gap:20px">${html}</div>`;
 }
 function refresh(){ if(isEditing()) S.dirty=true; else render(); }
@@ -1268,6 +1403,7 @@ render();
   db.collection("frameworks").onSnapshot(snap=>{ S.frameworks=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotFw=true; refresh(); }, ()=>{ S.gotFw=true; refresh(); });
   db.collection("ideas").onSnapshot(snap=>{ clearTimeout(giveUp); S.offline=false; const first=!S.gotIdeas; S.ideas=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotIdeas=true; refresh(); if(first) animate(); }, err=>{ clearTimeout(giveUp); S.gotIdeas=true; toast("Could not load ideas: "+(err?.message||"")); refresh(); });
   db.collection("partners").onSnapshot(snap=>{ S.partners=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotPartners=true; refresh(); }, ()=>{ S.gotPartners=true; refresh(); });
+  db.collection("methods").onSnapshot(snap=>{ S.methods=snap.docs.map(d=>({...d.data(),id:d.id})); refresh(); }, ()=>{});
   db.collection("sprints").onSnapshot(snap=>{ S.sprints=snap.docs.map(d=>({...d.data(),id:d.id})); S.gotSprints=true; refresh(); }, ()=>{ S.gotSprints=true; refresh(); });
   db.doc("settings/main").onSnapshot(s=>{ S.settings=Object.assign({applyLearned:true}, s.exists?s.data():{}); refresh(); }, ()=>{});
 })();

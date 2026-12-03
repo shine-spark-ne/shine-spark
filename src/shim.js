@@ -150,6 +150,11 @@
     return j.json;
   };
 
+  // Spark-only: Claude reads an uploaded Spark file (PDF, .docx, .pptx, text) and answers in JSON.
+  sample.doc = async function (input, url) {
+    const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "json", doc_url: url });
+    return j.json;
+  };
   // Spark-only: Claude with web search. Returns { json, sources: [{url,title}] }.
   sample.web = async function (input) {
     const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "json", web: true });

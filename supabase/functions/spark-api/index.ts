@@ -5,8 +5,10 @@
 // ANTHROPIC_API_KEY powers Claude scoring, plans and partner suggestions.
 // The table has RLS on with no policies, so the browser can never reach it directly.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const COLS = new Set(["ideas", "frameworks", "partners", "settings", "sprints"]);
+const COLS = new Set(["ideas", "frameworks", "partners", "settings", "sprints", "methods"]);
 const EDITOR_COLS = new Set(["frameworks", "settings"]);
 const MODEL = Deno.env.get("SPARK_MODEL") || "claude-sonnet-5-5";
 const ALLOWED_TYPES = new Set([
@@ -48,6 +50,34 @@ function safeEqual(a: string, b: string) {
   return r === 0;
 }
 
+
+// Reads a file from the Spark files bucket so Claude can read it (PDF natively; Word/PowerPoint/text as extracted text).
+function xmlText(xml: string, para: string) {
+  return xml.replace(new RegExp(`</${para}>`, "g"), "\n").replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+async function docBlock(url: string): Promise<Record<string, unknown>> {
+  const base = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/spark-files/`;
+  if (!url.startsWith(base) || url.includes("..")) throw new Error("Claude can only read files uploaded to Spark");
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("Could not open that file");
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > 25 * 1024 * 1024) throw new Error("That file is too big for Claude to read");
+  const ext = decodeURIComponent(url.split("?")[0]).toLowerCase().split(".").pop() || "";
+  if (ext === "pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: encodeBase64(buf) } };
+  let text = "";
+  if (ext === "docx" || ext === "pptx") {
+    const files = unzipSync(buf, { filter: (f) => ext === "docx" ? /^word\/(document|header\d*|footer\d*)\.xml$/.test(f.name) : /^ppt\/slides\/slide\d+\.xml$/.test(f.name) });
+    const names = Object.keys(files).sort((a, b) => (parseInt(a.replace(/\D/g, "")) || 0) - (parseInt(b.replace(/\D/g, "")) || 0));
+    text = names.map((n, i) => (ext === "pptx" ? `--- Slide ${i + 1} ---\n` : "") + xmlText(strFromU8(files[n]), ext === "docx" ? "w:p" : "a:p")).join("\n\n");
+  } else if (["txt", "csv", "md"].includes(ext)) {
+    text = new TextDecoder().decode(buf);
+  } else throw new Error("Claude can read PDF, Word (.docx), PowerPoint (.pptx) or text files");
+  if (!text.trim()) throw new Error("No text found in that file");
+  return { type: "text", text: "UPLOADED DOCUMENT:\n" + text.slice(0, 150_000) };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -68,7 +98,7 @@ Deno.serve(async (req) => {
     if (action !== "list") {
       if (typeof id !== "string" || !ID_RE.test(id)) return json({ error: "Bad id" }, 400);
       if (EDITOR_COLS.has(collection) && level !== "admin") return json({ error: "Only editors can change this", code: "not_granted" }, 403);
-      if (action === "delete" && (collection === "ideas" || collection === "sprints") && level !== "admin") return json({ error: "Only editors can delete this", code: "not_granted" }, 403);
+      if (action === "delete" && (collection === "ideas" || collection === "sprints" || collection === "methods") && level !== "admin") return json({ error: "Only editors can delete this", code: "not_granted" }, 403);
     }
     if (action === "set" || action === "update") {
       if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: "Bad data" }, 400);
@@ -131,11 +161,17 @@ Deno.serve(async (req) => {
       if (!key) return json({ error: "Claude isn't set up on this site yet", code: "not_granted" }, 503);
       const prompt = String(body.prompt || "");
       if (!prompt || prompt.length > 60_000) return json({ error: "Bad prompt" }, 400);
-      if (throttled(level, body.web === true ? 6 : 12)) return json({ error: "Too many requests, try again in a minute", code: "rate_limited" }, 429);
+      if (throttled(level, body.web === true || body.doc_url ? 6 : 12)) return json({ error: "Too many requests, try again in a minute", code: "rate_limited" }, 429);
       const wantJson = body.mode === "json";
       const web = body.web === true;
       // Web search (server tool) lets Claude find real, recent sector examples and cite them.
-      const messages: unknown[] = [{ role: "user", content: wantJson ? prompt + "\n\nRespond with the JSON only: no code fences, no commentary." : prompt }];
+      const docUrl = typeof body.doc_url === "string" ? body.doc_url : "";
+      const content0: unknown[] = [];
+      if (docUrl) {
+        try { content0.push(await docBlock(docUrl)); } catch (e) { return json({ error: (e as Error).message }, 400); }
+      }
+      content0.push({ type: "text", text: wantJson ? prompt + "\n\nRespond with the JSON only: no code fences, no commentary." : prompt });
+      const messages: unknown[] = [{ role: "user", content: content0 }];
       const sources = new Map<string, string>();
       let text = "";
       for (let turn = 0; turn < 4; turn++) {
