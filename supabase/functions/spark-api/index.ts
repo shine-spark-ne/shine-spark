@@ -110,24 +110,44 @@ Deno.serve(async (req) => {
       if (!key) return json({ error: "Claude isn't set up on this site yet", code: "not_granted" }, 503);
       const prompt = String(body.prompt || "");
       if (!prompt || prompt.length > 60_000) return json({ error: "Bad prompt" }, 400);
-      if (throttled(level)) return json({ error: "Too many requests, try again in a minute", code: "rate_limited" }, 429);
+      if (throttled(level, body.web === true ? 6 : 12)) return json({ error: "Too many requests, try again in a minute", code: "rate_limited" }, 429);
       const wantJson = body.mode === "json";
-      const r = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({
-          model: MODEL,
-          max_tokens: 8000,
-          messages: [{ role: "user", content: wantJson ? prompt + "\n\nRespond with the JSON only: no code fences, no commentary." : prompt }],
-        }),
-      });
-      if (r.status === 429 || r.status === 529) return json({ error: "Claude is busy", code: "rate_limited" }, 429);
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return json({ error: j?.error?.message || "Claude request failed" }, 502);
-      const text = (j.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
-      if (!wantJson) return json({ text });
+      const web = body.web === true;
+      // Web search (server tool) lets Claude find real, recent sector examples and cite them.
+      const messages: unknown[] = [{ role: "user", content: wantJson ? prompt + "\n\nRespond with the JSON only: no code fences, no commentary." : prompt }];
+      const sources = new Map<string, string>();
+      let text = "";
+      for (let turn = 0; turn < 4; turn++) {
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          body: JSON.stringify({
+            model: MODEL,
+            max_tokens: 16000,
+            messages,
+            ...(web ? { tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6, user_location: { type: "approximate", country: "GB" } }] } : {}),
+          }),
+        });
+        if (r.status === 429 || r.status === 529) return json({ error: "Claude is busy", code: "rate_limited" }, 429);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return json({ error: j?.error?.message || "Claude request failed" }, 502);
+        const content = (j.content || []) as Array<Record<string, any>>;
+        for (const b of content) {
+          if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+            for (const res of b.content) if (res?.url) sources.set(res.url, res.title || res.url);
+          }
+          if (b.type === "text") {
+            text += b.text;
+            for (const c of b.citations || []) if (c?.url) sources.set(c.url, c.title || c.url);
+          }
+        }
+        if (j.stop_reason !== "pause_turn") break;
+        messages.push({ role: "assistant", content });
+      }
+      const src = [...sources].map(([url, title]) => ({ url, title }));
+      if (!wantJson) return json({ text, sources: src });
       const s = text.indexOf("{"), e = text.lastIndexOf("}");
-      try { return json({ json: JSON.parse(text.slice(s, e + 1)) }); }
+      try { return json({ json: JSON.parse(text.slice(s, e + 1)), sources: src }); }
       catch { return json({ error: "Claude's answer wasn't valid JSON", code: "invalid_json" }, 502); }
     }
 

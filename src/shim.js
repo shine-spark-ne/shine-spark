@@ -150,6 +150,12 @@
     return j.json;
   };
 
+  // Spark-only: Claude with web search. Returns { json, sources: [{url,title}] }.
+  sample.web = async function (input) {
+    const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "json", web: true });
+    return { json: j.json, sources: j.sources || [] };
+  };
+
   window.claude = {
     use: async (name) => {
       await ready;

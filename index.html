@@ -222,6 +222,40 @@ main.anim > .stack > *:nth-child(2){animation-delay:.05s} main.anim > .stack > *
 @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 .toast{box-shadow:var(--shadow-hi);animation:rise .25s ease-out both}
 @media (prefers-reduced-motion:reduce){ .foil,main.anim > .stack > *,main.anim .ring circle.v,.skel div,.toast{animation:none} .card:hover{transform:none} *{transition:none!important} }
+.pfit{display:flex;gap:10px;align-items:flex-start;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.pfit:last-of-type{border-bottom:0}
+
+/* create an idea */
+.stepbtn{all:unset;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.stepbtn:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
+.seg.wrap{flex-wrap:wrap;border-radius:12px}
+.hmw{background:var(--head);color:var(--on-head);border-radius:var(--r);padding:14px 18px;position:relative;overflow:hidden}
+.hmw::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
+.hmw .eyebrow{color:#A6A6A6}.hmw p{font-size:1.1rem;font-weight:600;margin:4px 0 0}
+.prompts{margin:0;padding-left:20px;display:grid;gap:6px}
+.idealist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.idealist li{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.idealist li span:first-child{flex:1 1 auto;min-width:0}
+.idealist li.ai{border-style:dashed}
+.iatimer{display:flex;gap:10px;align-items:center}
+.iatimer .clock{font-variant-numeric:tabular-nums;font-size:1.6rem;font-weight:600;letter-spacing:.02em}
+.choose{display:grid;gap:8px}
+.chrow{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:var(--r)}
+.chrow.on{border-color:var(--ink)}
+.chrow .mini{display:flex;gap:4px;align-items:center}
+.chrow .mini button{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer;font-weight:600}
+.chrow .mini button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qbox{border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:4px;min-height:90px;min-width:0}
+.agenda{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.agenda li{display:grid;grid-template-columns:90px 1fr;gap:12px}
+.agenda .t{font-weight:600;color:var(--muted);font-size:.88rem}
+.methods{display:grid;gap:4px;margin:8px 0 0}.methods dt{font-weight:600}.methods dd{margin:0 0 6px}
+details.tips summary{cursor:pointer;font-weight:600}
+details.tips[open]{display:grid;gap:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:640px){ .chrow{grid-template-columns:1fr 1fr} .chrow .txt{grid-column:1/-1} .chrow .btn{grid-column:1/-1} .agenda li{grid-template-columns:1fr} }
+@media print{ header.top,footer,.stepper,.btn,#toast{display:none!important} body{background:#fff} }
 
 .gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
 .gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
@@ -243,6 +277,7 @@ main.anim > .stack > *:nth-child(2){animation-delay:.05s} main.anim > .stack > *
     </a>
     <nav class="tabs" aria-label="Sections">
       <a href="#ideas" data-r="ideas">Ideas</a>
+      <a href="#ideate" data-r="ideate">Create an idea</a>
       <a href="#submit" data-r="submit">Submit an idea</a>
       <a href="#frameworks" data-r="frameworks">Frameworks</a>
       <a href="#partners" data-r="partners">Partners</a>
@@ -407,6 +442,12 @@ main.anim > .stack > *:nth-child(2){animation-delay:.05s} main.anim > .stack > *
   sample.json = async function (input) {
     const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "json" });
     return j.json;
+  };
+
+  // Spark-only: Claude with web search. Returns { json, sources: [{url,title}] }.
+  sample.web = async function (input) {
+    const j = await call("ai", { prompt: typeof input === "string" ? input : JSON.stringify(input), mode: "json", web: true });
+    return { json: j.json, sources: j.sources || [] };
   };
 
   window.claude = {
@@ -703,9 +744,9 @@ function vIdeas(){
   list.sort((a,b)=> S.sort==="score" ? (b.res.score??-1)-(a.res.score??-1) : (b.i.createdAt||0)-(a.i.createdAt||0));
   const scored=items.filter(x=>x.res.score!=null), avg=scored.length?Math.round(scored.reduce((s,x)=>s+x.res.score,0)/scored.length):"–";
   const live=items.filter(x=>["Piloting","In delivery"].includes(x.i.status)).length, fbk=items.filter(x=>x.i.outcome?.rating).length;
-  const head=`<section class="heroband"><div class="stack" style="gap:16px;position:relative;min-width:0"><div class="eyebrow">Spark · Working together to innovate in social housing</div><h1><span class="foil">Every good idea</span><br>deserves a start.</h1><p>Share an idea from your organisation. Spark scores it against SHINE's frameworks, connects you with members who've tried it, and gives you a practical plan for the first weeks.</p><div class="row"><a class="btn light" href="#submit">Submit an idea</a><button class="btn outline" data-a="example">Try an example</button></div></div>
+  const head=`<section class="heroband"><div class="stack" style="gap:16px;position:relative;min-width:0"><div class="eyebrow">Spark · Working together to innovate in social housing</div><h1><span class="foil">Every good idea</span><br>deserves a start.</h1><p>Start from a challenge and work it into an idea with your team, or share one you already have. Spark scores it against SHINE's frameworks, connects you with members who've tried it, and gives you a practical plan for the first weeks.</p><div class="row"><a class="btn light" href="#ideate">Create an idea</a><a class="btn outline" href="#submit">I already have an idea</a><button class="btn outline" data-a="example">Try an example</button></div></div>
   <div class="herostats"><div><b>${S.ideas.length}</b><span>Ideas</span></div><div><b>${S.partners.length}</b><span>Partners</span></div><div><b>${S.ideas.filter(i=>["Piloting","In delivery"].includes(i.status)).length}</b><span>In progress</span></div><div><b>${S.ideas.filter(i=>i.outcome?.rating).length}</b><span>Outcomes</span></div></div></section>`;
-  if(!S.ideas.length) return head+fwNotice()+`<div class="empty"><h2>No ideas yet</h2><p class="lede">Submitted ideas appear here with their score, recommendation and status. Start with your own, or load an example to see how scoring and planning work.</p><div class="row"><a class="btn primary" href="#submit">Submit an idea</a><button class="btn" data-a="example">Try an example idea</button></div></div>`;
+  if(!S.ideas.length) return head+fwNotice()+`<div class="empty"><h2>No ideas yet</h2><p class="lede">Submitted ideas appear here with their score, recommendation and status. Start with your own, or load an example to see how scoring and planning work.</p><div class="row"><a class="btn primary" href="#ideate">Create an idea</a><a class="btn" href="#submit">Submit an idea</a><button class="btn" data-a="example">Try an example idea</button></div></div>`;
   return head+fwNotice()+oneMapPanel(false)+`<div class="row between"><div class="row"><label class="small muted" for="flt">Status</label><select id="flt" style="width:auto">${["All",...STATUSES].map(s=>`<option ${s===S.filter?"selected":""}>${s}</option>`).join("")}</select></div>
   <div class="seg" role="group" aria-label="Sort"><button data-a="sort" data-v="newest" aria-pressed="${S.sort==="newest"}">Newest</button><button data-a="sort" data-v="score" aria-pressed="${S.sort==="score"}">Highest score</button></div></div>
   <div class="grid">${list.map(({i,res})=>{const b=band(res.score,res.per); return `<a class="card" href="#idea-${esc(i.id)}"><div class="cardtop"><h3>${esc(i.title)}</h3>${ring(res.score,52,5)}</div><div class="meta"><span>${esc(i.org||"Unnamed organisation")}</span><span>·</span><span>${fmtDate(i.createdAt)}</span>${i.example?'<span class="chip sun">Example</span>':""}</div><div class="row" style="margin-top:auto"><span class="chip ${b.tone}">${esc(b.name)}</span><span class="chip">${esc(i.status||"Submitted")}</span></div></a>`;}).join("")||`<p class="muted">No ideas with this status.</p>`}</div>`;
@@ -714,7 +755,7 @@ function fwNotice(){ if(S.gotFw && !S.frameworks.length) return `<div class="ban
 function loadingView(t){ return S.offline? `<div class="empty"><h2>Spark can't be reached right now</h2><p class="lede">Check your connection and refresh the page. If it keeps happening, let your SHINE contact know.</p></div>` : `<p class="muted row small"><span class="spin"></span> ${esc(t)}…</p><div class="skel" aria-hidden="true"><div></div><div></div><div></div></div>`; }
 function vSubmit(){
   const d=S.draft; const steps=`<ol class="stepper" aria-label="Progress">${["Describe","Score","Review & submit"].map((l,ix)=>{ const n=ix+1, st=n<S.step?"done":n===S.step?"on":""; return `<li class="${st}" ${n===S.step?'aria-current="step"':""}><span class="dot">${n<S.step?"✓":n}</span><span class="lbl">${l}</span></li>`; }).join("")}</ol>`;
-  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Submit an idea</div><h1>Tell us about your idea</h1><p class="lede">Describe the problem and the idea in plain English. You'll score it against the SHINE frameworks next, with help from Claude if you want it.</p></div>${steps}`;
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Submit an idea</div><h1>Tell us about your idea</h1><p class="lede">Describe the problem and the idea in plain English. You'll score it against the SHINE frameworks next, with help from Claude if you want it.</p>${S.step===1&&!S.draft.title?`<p class="small">Not got a clear idea yet? <a href="#ideate">Create one first</a> with a guided creative-thinking walkthrough.</p>`:""}</div>${steps}`;
   if(S.step===1) return head+`<form class="panel stack" id="f1" novalidate>
     ${d.example?`<div class="banner small">This is example text to show how the app works. Edit it or <button type="button" class="btn ghost" data-a="clear">clear the form</button>.</div>`:""}
     <div class="form2"><label class="f" for="d-title">Idea title<input id="d-title" type="text" data-d="title" value="${esc(d.title)}" required placeholder="e.g. Shared repairs scheduling across members"></label>
@@ -820,36 +861,105 @@ function matchPartners(idea,n=6){
 const relTone = r => r==="Worked with us"?"good":r==="DIN supplier"?"sun":String(r||"").startsWith("SHINE")?"sea":"";
 const safeUrl = u => { u=String(u||"").trim(); if(!u) return ""; if(!/^https?:\/\//i.test(u)) u="https://"+u; try{ return new URL(u).href; }catch(e){ return ""; } };
 function partnerLine(p,hits){ return `<div class="stack" style="gap:2px"><div class="row" style="gap:8px"><b>${esc(p.name)}</b><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div><div class="small muted">${esc(p.type||"")}${hits&&hits.length?` · matches ${hits.map(esc).join(", ")}`:""}</div>${p.contactName||p.contactRole?`<div class="small">Contact: ${esc([p.contactName,p.contactRole].filter(Boolean).join(", "))}${p.contactInfo?` · ${esc(p.contactInfo)}`:""}</div>`:""}</div>`; }
+function ideaPartners(i,mp){
+  const hidden=new Set(i.partnerHidden||[]); const fit=Array.isArray(i.partnerFit)?i.partnerFit:null; const busy=S.busy["pfit-"+i.id];
+  const byId=id=>S.partners.find(p=>p.id===id);
+  let rows;
+  if(fit) rows=fit.map(f=>({p:byId(f.id),f})).filter(x=>x.p&&!hidden.has(x.p.id));
+  else rows=mp.filter(x=>!hidden.has(x.p.id)).map(x=>({p:x.p,hits:x.hits}));
+  const shown=new Set(rows.map(x=>x.p.id));
+  const others=S.partners.filter(p=>!shown.has(p.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const line=({p,f,hits})=>`<div class="pfit"><div style="min-width:0;flex:1 1 auto">${partnerLine(p,f?null:hits)}${f?`<div class="small" style="margin-top:4px"><span class="chip ${f.fit==="Strong"?"good":""}">${esc(f.fit||"Possible")} fit</span> ${esc(f.role||"")}</div>${f.ask?`<div class="small muted">Ask them: ${esc(f.ask)}</div>`:""}`:""}</div><button class="btn ghost" data-a="pfrm" data-id="${esc(i.id)}" data-v="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from this idea" title="Not relevant to this idea">✕</button></div>`;
+  return `<div class="panel stack" style="gap:12px"><div class="row between"><div style="min-width:0;flex:1 1 200px"><h3>Partners for this idea</h3><p class="small muted">${fit?`Chosen for this idea${i.partnerFitBy==="claude"?" by Claude from the SHINE directory":""}. Remove any that don't fit, or add your own.`:"Matched from the directory by topic. Refine to pick the best fits and what each could do."}</p></div>
+  ${S.sample?`<button class="btn sea" data-a="pfit" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Refining…':fit?"Refine again":"Refine with Claude"}</button>`:""}</div>
+  ${rows.length?rows.map(line).join(""):`<p class="muted small">No partners picked for this idea yet.</p>`}
+  ${others.length?`<label class="f small" for="padd-${esc(i.id)}">Add a partner to this idea<select id="padd-${esc(i.id)}" data-padd="${esc(i.id)}"><option value="">Choose from the directory…</option>${others.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.relationship||p.type||"")})</option>`).join("")}</select></label>`:""}</div>`;
+}
+async function refinePartners(id){
+  const i=S.ideas.find(x=>x.id===id); if(!i||!S.sample) return; S.busy["pfit-"+id]=true; render();
+  const hidden=new Set(i.partnerHidden||[]);
+  const dir=S.partners.filter(p=>!hidden.has(p.id)).map(p=>`${p.id} | ${p.name} | ${p.type||""} | ${p.relationship||""} | tags: ${(p.tags||[]).join(", ")} | ${String(p.notes||"").slice(0,220)}`).join("\n");
+  const prompt=`You match partners to a social housing innovation idea for SHINE (Social Housing Innovation North East).
+IDEA
+${ideaText(i)}
+
+PARTNER DIRECTORY (id | name | type | relationship | tags | notes)
+${dir}
+
+Pick the partners from this directory that would genuinely help with THIS idea, best first, at most 7. Be selective: leave out organisations that only match on a generic word. Prefer ones with direct experience of this kind of work, then SHINE members who could share or co-pilot, then sector bodies. For each, say concretely what they could do for this idea and one question to ask them. Use only ids from the list. Never name individual people.
+Return only JSON: {"partners":[{"id":"","fit":"Strong or Possible","role":"one sentence: what they could do for this idea","ask":"one question to ask them"}]}`;
+  try{ const r=await S.sample.json(prompt,{modelTier:"default"});
+    const ids=new Set(S.partners.map(p=>p.id)); const seen=new Set();
+    const keep=(i.partnerFit||[]).filter(f=>f.by==="member"&&ids.has(f.id));
+    keep.forEach(f=>seen.add(f.id));
+    const fit=keep.concat((Array.isArray(r?.partners)?r.partners:[]).filter(f=>ids.has(f.id)&&!seen.has(f.id)&&!hidden.has(f.id)&&seen.add(f.id)).slice(0,7).map(f=>({id:f.id,fit:f.fit==="Strong"?"Strong":"Possible",role:String(f.role||"").slice(0,300),ask:String(f.ask||"").slice(0,200),by:"claude"})));
+    await S.db.doc("ideas/"+id).update({partnerFit:fit, partnerFitBy:"claude", partnerFitAt:Date.now()});
+    toast(fit.length?"Partners refined for this idea":"Claude found no strong matches in the directory");
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not refine partners this time."); }
+  delete S.busy["pfit-"+id]; render();
+}
+async function pinPartner(id,pid,extra){ const i=S.ideas.find(x=>x.id===id); if(!i||!pid) return;
+  const base=Array.isArray(i.partnerFit)?i.partnerFit.slice():matchPartners(i).map(x=>({id:x.p.id,fit:"Possible",role:"Matched by topic: "+x.hits.join(", "),by:"match"}));
+  if(!base.some(f=>f.id===pid)) base.push(Object.assign({id:pid,fit:"Strong",role:"Added by a member",by:"member"},extra||{}));
+  const hidden=(i.partnerHidden||[]).filter(x=>x!==pid);
+  try{ await S.db.doc("ideas/"+id).update({partnerFit:base, partnerHidden:hidden, partnerFitBy:i.partnerFitBy||"member"}); }catch(e){ toast("Could not update: "+(e?.message||"")); } }
+async function unpinPartner(id,pid){ const i=S.ideas.find(x=>x.id===id); if(!i) return;
+  const fit=Array.isArray(i.partnerFit)?i.partnerFit.filter(f=>f.id!==pid):null;
+  const hidden=Array.from(new Set([...(i.partnerHidden||[]),pid]));
+  try{ await S.db.doc("ideas/"+id).update(fit?{partnerFit:fit,partnerHidden:hidden}:{partnerHidden:hidden}); toast("Removed from this idea. It stays in the directory."); }catch(e){ toast("Could not update: "+(e?.message||"")); } }
+document.addEventListener("change",e=>{ const t=e.target; if(t.dataset.padd&&t.value){ pinPartner(t.dataset.padd,t.value); toast("Added to this idea"); } });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return;
+  if(b.dataset.a==="pfit") refinePartners(b.dataset.id);
+  if(b.dataset.a==="pfrm") unpinPartner(b.dataset.id,b.dataset.v); });
+function sectorLinks(i){
+  const q=String(i.title||"").replace(/["']/g,"").slice(0,80);
+  const g=site=>"https://www.google.com/search?q="+encodeURIComponent(`site:${site} ${q}`);
+  const links=[["Inside Housing",g("insidehousing.co.uk")],["Housing Technology",g("housing-technology.com")],["Housing Digital",g("housingdigital.co.uk")],["DIN",g("disruptiveinnovatorsnetwork.co.uk")],["LinkedIn posts","https://www.linkedin.com/search/results/content/?keywords="+encodeURIComponent(q+" housing")]];
+  return `<div class="row small" style="gap:6px 14px"><span class="muted">Search yourself:</span>${links.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}</div>`;
+}
 function helpSection(i){
   const sims=similar(i), mp=matchPartners(i), busy=S.busy["conn-"+i.id], conn=Array.isArray(i.connections)?i.connections:[];
   return `<section class="stack"><div><div class="eyebrow">Get connected</div><h2>Who could help</h2><p class="small muted">Members who have tried something similar, partners from the SHINE directory, and other organisations across the sector.</p></div>
   ${oneMapPanel(true)}
   <div class="fwgrid"><div class="panel stack" style="gap:12px"><h3>Members who've tried something similar</h3>${sims.length?sims.map(({o})=>`<div><a href="#idea-${esc(o.id)}"><b>${esc(o.title)}</b></a><div class="small muted">${esc(o.org||"Unnamed organisation")} · ${esc(o.status||"Submitted")}${o.outcome?.rating?` · outcome ${o.outcome.rating}/5`:""}${o.contact?` · Contact: ${esc(o.contact)}`:""}</div></div>`).join(""):`<p class="muted small">No similar ideas in Spark yet. Matches appear here as more members submit.</p>`}</div>
-  <div class="panel stack" style="gap:12px"><h3>From the partner directory</h3>${mp.length?mp.map(({p,hits})=>partnerLine(p,hits)).join(""):`<p class="muted small">No directory matches yet. <a href="#partners">Add partners</a> with expertise tags so they show up here.</p>`}</div></div>
-  <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Other organisations to approach</h3><p class="small muted">Suggested by Claude from public knowledge of the sector. Check each one before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Looking across the sector…':conn.length?"Suggest again":"Suggest organisations"}</button>`:""}</div>
-  ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>Why them</th><th>Who to ask for</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${esc(c.why)}${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}</td><td>${esc(c.contact_role)}</td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Ask Claude for housing associations, suppliers, researchers and funders that have worked on similar projects.</p>`)}</div></section>`;
+  ${ideaPartners(i,mp)}</div>
+  <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Who else has done this</h3><p class="small muted">Claude searches the web, including Inside Housing, Housing Technology, Housing Digital, DIN and LinkedIn, for housing associations, councils and others who have tried something similar. Check each source before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Searching the sector (up to a minute)…':conn.length?"Search again":"Search the sector"}</button>`:""}</div>
+  ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>What they did</th><th>Who to ask for</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${c.what?`<div>${esc(c.what)}</div>`:""}<div class="${c.what?"small muted":""}">${esc(c.why)}</div>${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}${c.source_url?`<div class="small"><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Source${c.source_name?": "+esc(c.source_name):""} ↗</a></div>`:""}</td><td>${esc(c.contact_role)}<div class="small"><a href="https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(c.name+" "+(c.contact_role||""))}" target="_blank" rel="noopener">Find on LinkedIn ↗</a></div></td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Find housing associations, councils, suppliers and researchers that have already worked on something similar.</p>`)}
+  ${sectorLinks(i)}</div></section>`;
 }
 async function askConnections(id){
   const i=S.ideas.find(x=>x.id===id); if(!i||!S.sample) return; S.busy["conn-"+id]=true; render();
   const known=S.partners.map(p=>p.name).join("; ");
-  const prompt=`You help SHINE (Social Housing Innovation North East), a forum of North East England housing associations and councils. A member wants to start the project below and is looking for organisations to learn from or work with.
+  const web=typeof S.sample.web==="function";
+  const prompt=`You help SHINE (Social Housing Innovation North East), a forum of North East England housing associations and councils. A member wants to start the project below and wants to learn from organisations that have ALREADY DONE something similar.
 
 IDEA
 ${ideaText(i)}
 
 ALREADY IN OUR PARTNER DIRECTORY (do not repeat these): ${known||"none"}
 
-Start from the Disruptive Innovators Network (DIN, disruptiveinnovatorsnetwork.co.uk): its supplier list, DINLab trials and member housing associations that have tested similar technology. Then add others. Suggest up to 8 organisations: UK housing associations or councils publicly known for similar work, sector bodies, specialist suppliers, universities or funders. Favour the North East where relevant, but include national leaders. Only name organisations you are confident exist and are relevant. Never name individual people: give the job role to ask for instead. If you are not sure an organisation has done this exact work, say "may have" in the reason.
-Return only JSON: {"suggestions":[{"name":"","type":"one of: ${PTYPES.join(", ")}","why":"one sentence on their relevant work","contact_role":"e.g. Head of Asset Management","how_to_connect":"e.g. through SHINE, the NHF, a named conference or LinkedIn"}]}`;
-  try{ const r=await S.sample.json(prompt,{modelTier:"default"});
-    const sug=(Array.isArray(r?.suggestions)?r.suggestions:[]).slice(0,10).map(c=>({name:String(c.name||"").slice(0,120),type:PTYPES.includes(c.type)?c.type:"Other",why:String(c.why||"").slice(0,400),contact_role:String(c.contact_role||"").slice(0,120),how_to_connect:String(c.how_to_connect||"").slice(0,200)})).filter(c=>c.name);
-    await S.db.doc("ideas/"+id).update({connections:sug, connectionsAt:Date.now()});
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not suggest organisations this time."); }
+${web?`Search the web for real, recent examples. Look especially at:
+- other UK housing associations and councils that have piloted or rolled out something similar (news releases, case studies)
+- Inside Housing (insidehousing.co.uk), Housing Technology (housing-technology.com), Housing Digital (housingdigital.co.uk), 24housing and Social Housing magazine
+- the Disruptive Innovators Network (disruptiveinnovatorsnetwork.co.uk): its suppliers and DINLab trials
+- LinkedIn posts or articles by housing organisations about the project
+Then add specialist suppliers, sector bodies, universities or funders only if clearly relevant.
+`:`Start from the Disruptive Innovators Network (DIN): its supplier list, DINLab trials and member housing associations that have tested similar technology. Then add others.
+`}
+Suggest up to 8 organisations, housing associations and councils that have done similar work first. Favour the North East where relevant, but include national leaders. Only name organisations that exist and are relevant${web?", and for each give the URL of the page you found the evidence on (it must be one of your search results)":""}. Never name individual people: give the job role to ask for instead. If you are not sure they did this exact work, say "may have" in the reason.
+Return only JSON: {"suggestions":[{"name":"","type":"one of: ${PTYPES.join(", ")}","what_they_did":"one sentence on the similar project they ran, with the year if known","why":"one sentence on why they'd be useful to talk to","contact_role":"e.g. Head of Asset Management","how_to_connect":"e.g. through SHINE, DIN, the NHF, a named conference or LinkedIn","source_url":"","source_name":"e.g. Inside Housing"}]}`;
+  try{
+    let r, sources=[];
+    if(web){ const out=await S.sample.web(prompt); r=out.json; sources=out.sources||[]; } else r=await S.sample.json(prompt,{modelTier:"default"});
+    const okUrls=new Set(sources.map(x=>x.url));
+    const sug=(Array.isArray(r?.suggestions)?r.suggestions:[]).slice(0,10).map(c=>{ const su=safeUrl(c.source_url); return {name:String(c.name||"").slice(0,120),type:PTYPES.includes(c.type)?c.type:"Other",what:String(c.what_they_did||"").slice(0,400),why:String(c.why||"").slice(0,400),contact_role:String(c.contact_role||"").slice(0,120),how_to_connect:String(c.how_to_connect||"").slice(0,200),source_url:su&&(!web||okUrls.has(c.source_url)||okUrls.has(su))?su:"",source_name:String(c.source_name||"").slice(0,80)}; }).filter(c=>c.name);
+    await S.db.doc("ideas/"+id).update({connections:sug, connectionsAt:Date.now(), connectionsWeb:web, connectionSources:sources.slice(0,20)});
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not search for organisations this time."); }
   delete S.busy["conn-"+id]; render();
 }
 async function addSuggested(id,ix){ const i=S.ideas.find(x=>x.id===id); const c=i?.connections?.[ix]; if(!c) return;
   const pid="p-"+uid().slice(0,12);
-  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:c.why,contactName:"",contactRole:c.contact_role,contactInfo:"",website:"",source:"Suggested by Claude, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); toast("Added to the partner directory"); }
+  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:[c.what,c.why].filter(Boolean).join(" "),contactName:"",contactRole:c.contact_role,contactInfo:"",website:c.source_url||"",source:"Suggested by Claude, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); await pinPartner(id,pid,{fit:"Possible",role:c.why,ask:"",by:"member"}); toast("Added to the directory and to this idea"); }
   catch(e){ toast("Could not add: "+(e?.message||"")); } }
 async function savePartner(){ const f=S.pEdit; if(!f.name?.trim()){ toast("Give the organisation a name"); return; }
   const id=f.id||("p-"+uid().slice(0,12));
@@ -894,15 +1004,234 @@ function vLearning(){
    ${L.lessons.length?L.lessons.slice(0,10).map(i=>`<div class="method"><a href="#idea-${esc(i.id)}"><b>${esc(i.title)}</b></a> <span class="small muted">${esc(i.org||"")} · outcome ${i.outcome.rating}/5</span><p>${esc(i.outcome.lessons)}</p></div>`).join(""):`<p class="muted">No lessons yet. Add them from an idea's "Progress and outcome" section.</p>`}</section>`;
 }
 
+/* ---------- create an idea: guided creative thinking (Double Diamond) ---------- */
+const THEMES = ["Damp and mould","Repairs and maintenance","Retrofit and net zero","Resident voice and engagement","Empty homes and lettings","Cost of living and money advice","Building and fire safety","Digital inclusion","Anti-social behaviour and neighbourhoods","Health, wellbeing and independent living","Data and technology","Our own ways of working","Something else"];
+const IA_STEPS = ["Frame the challenge","Understand people","Generate ideas","Choose","Shape it"];
+const TECHNIQUES = [
+  {id:"crazy8", name:"Crazy 8s", mins:8, how:"Fold a sheet of paper into 8 boxes. Sketch or write one idea per box, one minute each. Quantity beats quality: the aim is to get past the obvious first ideas.", prompts:["What is the quickest fix you could try next week?","What would you do with no budget at all?","What would you do with unlimited budget?","What could residents do themselves with a little help?"]},
+  {id:"scamper", name:"SCAMPER", mins:10, how:"Take something you already do and push it through seven questions. Each letter gives a different angle.", prompts:["Substitute: what could we swap out (a material, a channel, a role)?","Combine: what two services or teams could we join up?","Adapt: what works in another sector that we could borrow?","Modify: what could we make bigger, smaller, faster or more frequent?","Put to another use: what data, building or skill do we have that could do more?","Eliminate: what step could we remove completely?","Reverse: what if residents led it, or we did it in the opposite order?"]},
+  {id:"worst", name:"Worst possible idea", mins:6, how:"Come up with the worst ways to solve the challenge, then flip each one. It takes the pressure off and often surfaces a genuinely new angle.", prompts:["How could we make this problem much worse?","What would residents hate most?","Now flip each bad idea: what is its opposite?"]},
+  {id:"borrow", name:"How would they do it?", mins:6, how:"Pick an organisation from a different world and ask how they would tackle your challenge.", prompts:["How would a supermarket do it?","How would a GP surgery or pharmacy do it?","How would a delivery app or online retailer do it?","How would a football club's community trust do it?","How would a resident with no housing knowledge do it?"]},
+  {id:"hats", name:"Six Thinking Hats", mins:12, how:"Edward de Bono's method: look at the challenge through six lenses in turn, two minutes each, so the group thinks the same way at the same time instead of arguing.", prompts:["White hat: what facts and data do we have, and what's missing?","Red hat: how do residents and staff feel about this?","Black hat: what could go wrong? What are the risks?","Yellow hat: what's the best that could happen?","Green hat: what new or unusual ideas can we add?","Blue hat: what have we learned, and what should we do next?"]},
+  {id:"jtbd", name:"Jobs to be done", mins:8, how:"Ask what 'job' the resident is trying to get done, rather than what service we provide. People don't want a repairs appointment; they want a warm, dry home without taking a day off work.", prompts:["When [situation], I want to [motivation], so I can [outcome]. Write three of these.","What is the resident doing today to get this job done without us?","What would make the job feel effortless?"]},
+  {id:"lotus", name:"Lotus blossom", mins:10, how:"Write the challenge in the centre. Around it, write eight related themes. Then treat each theme as a new centre and generate eight ideas for it. It turns one question into many.", prompts:["What are eight different parts of this problem (people, places, money, data, timing…)?","Pick the two richest themes and generate ideas just for them."]},
+  {id:"constraint", name:"Change the rules", mins:5, how:"Remove or add a constraint, then see what becomes possible.", prompts:["What if we had to solve it in 30 days?","What if we could not send anyone to the home?","What if residents ran it?","What if we shared it with three other SHINE members?"]},
+];
+const FORMATS = [
+  {id:"workshop", name:"90-minute ideas workshop", who:"4 to 10 people", when:"You have a clear challenge and want lots of ideas and one or two to take forward.", agenda:[
+    ["5 min","Welcome and warm-up","Agree the ground rules: no idea is wrong, build on others' ideas, quantity first, everyone speaks."],
+    ["15 min","Frame the challenge","Agree one 'How might we…?' question as a group. Write it up where everyone can see it."],
+    ["15 min","Understand people","Share what residents and colleagues have told you. Ideally have a resident or frontline colleague in the room."],
+    ["8 min","Crazy 8s (on your own)","Everyone sketches 8 ideas in 8 minutes, in silence. This stops the loudest voice setting the direction."],
+    ["15 min","Share and build","Each person shares their top two. Others add 'yes, and…' builds. Group similar ideas together."],
+    ["10 min","Second round","Run SCAMPER, Six Thinking Hats or 'Worst possible idea' to push beyond the first round."],
+    ["10 min","Choose","Dot vote: everyone gets 3 votes. Then place the favourites on impact versus ease."],
+    ["10 min","Shape and next step","Write a Working Backwards headline for the winner and the smallest test. Agree who will submit it to Spark."]]},
+  {id:"sprint", name:"5-day innovation sprint", who:"5 to 7 people, including a decision-maker", when:"A big, important problem where you want a tested prototype in a week. SHINE itself started with a 5-day sprint on damp and mould in 2023.", agenda:[
+    ["Monday","Map","Agree the long-term goal and the sprint questions. Map the resident journey. Interview experts (residents, frontline staff, specialists). Pick a target moment on the map."],
+    ["Tuesday","Sketch","Look at existing ideas from other sectors and members (lightning demos). Everyone works alone through notes, ideas, Crazy 8s and a three-panel solution sketch."],
+    ["Wednesday","Decide","Silent review and heat-map voting on the sketches. The decision-maker picks. Storyboard the prototype step by step."],
+    ["Thursday","Prototype","Build a realistic façade: a mock letter, a clickable screen, a role-played visit, a leaflet. Just enough to test. Recruit residents for Friday."],
+    ["Friday","Test","Five one-to-one sessions with residents or staff. The team watches and notes patterns. End with: what worked, what didn't, what next. Submit the result to Spark."]]},
+  {id:"hack", name:"Half-day hack or design jam", who:"10 to 30 people in small teams, ideally across several SHINE members", when:"A shared challenge where you want energy, cross-organisation teams and several competing concepts.", agenda:[
+    ["20 min","Challenge briefing","Present the 'How might we…?' question, the data and a resident story. Form mixed teams of 4 to 6."],
+    ["30 min","Understand","Teams interview a resident or expert and write 'jobs to be done' statements."],
+    ["40 min","Ideate","Crazy 8s, then a 'How would they do it?' round. Each team picks one concept."],
+    ["45 min","Working backwards","Each team writes the Amazon-style press release and FAQ for its concept, and a rough prototype or poster."],
+    ["40 min","Pitch and feedback","Three-minute pitches. Panel and residents score impact and ease. Winners are submitted to Spark and offered a SHINE partner."]]},
+];
+const IA_METHODS = [
+  ["Double Diamond","The backbone of this page (Design Council): discover and define the problem, then develop and deliver the solution. Open up, then narrow down, twice."],
+  ["How might we…?","Turns a problem into an open, optimistic question that invites many answers."],
+  ["Working Backwards (Amazon)","Start from the finished result: write the press release and FAQ before building anything. If the release isn't exciting to residents, rethink the idea."],
+  ["Design or innovation sprint","Google Ventures' five-day process: map, sketch, decide, prototype, test. Good for big problems that need an answer fast."],
+  ["Jobs to be done","Focus on what the resident is trying to achieve, not the service we offer."],
+  ["Six Thinking Hats","Structured group thinking: facts, feelings, risks, benefits, creativity, process."],
+  ["SCAMPER, Crazy 8s, Lotus blossom, Worst idea","Quick techniques to generate lots of ideas and get past the obvious."],
+  ["Impact versus ease","A simple 2×2 to choose between ideas: quick wins, big bets, easy extras, park."],
+];
+function iaBlank(){ return {format:"workshop", step:1, theme:"", hmw:"", who:"", badday:"", heard:"", tried:"", ideas:[], tech:"crazy8", chosen:null, concept:{title:"", oneliner:"", who:"", test:"", headline:"", quote:"", faqq:"", faqa:""}, workshop:false}; }
+let IA = iaBlank();
+try{ const d=JSON.parse(localStorage.getItem("spark-ideate")||"null"); if(d&&typeof d==="object") IA=Object.assign(iaBlank(),d,{concept:Object.assign(iaBlank().concept,d.concept||{})}); }catch(e){}
+function iaSave(){ try{ localStorage.setItem("spark-ideate", JSON.stringify(IA)); }catch(e){} }
+const iaOwn = ()=> IA.ideas.filter(x=>x.src!=="claude");
+let iaTimer = { end:0, t:null, total:0 };
+
+function iaTimerHtml(){
+  const left = iaTimer.end ? Math.max(0, Math.round((iaTimer.end-Date.now())/1000)) : 0;
+  const tq = TECHNIQUES.find(t=>t.id===IA.tech)||TECHNIQUES[0];
+  const mm = String(Math.floor((iaTimer.end?left:tq.mins*60)/60)).padStart(2,"0"), ss=String((iaTimer.end?left:tq.mins*60)%60).padStart(2,"0");
+  return `<div class="iatimer" id="iatimer"><span class="clock" aria-live="off">${mm}:${ss}</span>${iaTimer.end?`<button class="btn" data-ia="timerstop">Stop</button>`:`<button class="btn" data-ia="timer">Start ${tq.mins}-minute timer</button>`}</div>`;
+}
+function iaTick(){ const el=$("#iatimer .clock"); if(!iaTimer.end){ return; } const left=Math.max(0,Math.round((iaTimer.end-Date.now())/1000)); if(el) el.textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0"); if(left<=0){ clearInterval(iaTimer.t); iaTimer.end=0; toast("Time's up. Read your ideas back and pick out the strongest."); if(S.route==="ideate") render(); } }
+
+function vIdeate(){
+  const steps=`<ol class="stepper" aria-label="Progress">${IA_STEPS.map((l,ix)=>{ const n=ix+1, st=n<IA.step?"done":n===IA.step?"on":""; return `<li class="${st}" ${n===IA.step?'aria-current="step"':""}><button type="button" class="stepbtn" data-ia="go" data-v="${n}"><span class="dot">${n<IA.step?"✓":n}</span><span class="lbl">${l}</span></button></li>`; }).join("")}</ol>`;
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Create an idea</div><h1>Start with the problem, not the answer</h1><p class="lede">Spark walks you through a simple creative-thinking process: open up the problem, understand the people it affects, generate lots of ideas, then narrow down to one worth testing. It works on your own in 20 minutes or as a team workshop.</p></div>
+  <div class="row between"><div class="row small muted"><span class="chip">Diverge</span> explore widely <span>·</span> <span class="chip">Converge</span> choose and focus</div><div class="row"><button class="btn ghost" data-ia="workshop">${IA.workshop?"Hide the workshop guide":"Run it as a workshop or sprint"}</button>${(IA.hmw||IA.ideas.length)?`<button class="btn ghost" data-ia="reset">Start again</button>`:""}</div></div>
+  ${IA.workshop?iaWorkshop():""}${steps}`;
+  return head + [iaStep1,iaStep2,iaStep3,iaStep4,iaStep5][IA.step-1]();
+}
+function iaWorkshop(){
+  const f=FORMATS.find(x=>x.id===IA.format)||FORMATS[0];
+  return `<section class="panel stack" style="gap:12px"><div><div class="eyebrow">Facilitator guide</div><h3>Run it with your team</h3></div>
+  <div class="seg wrap" role="group" aria-label="Format">${FORMATS.map(x=>`<button data-ia="format" data-v="${x.id}" aria-pressed="${x.id===f.id}">${esc(x.name)}</button>`).join("")}</div>
+  <p class="small"><b>Who:</b> ${esc(f.who)}. <b>Use it when:</b> ${esc(f.when)}</p>
+  <ol class="agenda">${f.agenda.map(([t,n,d])=>`<li><span class="t">${esc(t)}</span><div><b>${esc(n)}</b><p class="small muted">${esc(d)}</p></div></li>`).join("")}</ol>
+  <p class="small muted">Invite a mix: frontline staff, a resident or two, someone from data or IT, and a colleague from another SHINE member if the challenge is shared. One person facilitates and keeps time. Keep Spark on the screen so ideas are captured as you go. You'll need sticky notes, pens, A4 paper and dot stickers, or a shared whiteboard such as Teams Whiteboard or Miro if you're remote.</p>
+  <details class="tips"><summary>The methods behind Spark</summary><dl class="methods">${IA_METHODS.map(([n,d])=>`<dt>${esc(n)}</dt><dd class="small muted">${esc(d)}</dd>`).join("")}</dl></details>
+  <div class="row"><button class="btn" data-ia="print">Print this guide</button></div></section>`;
+}
+function iaStep1(){
+  return `<form class="panel stack" id="ia1" novalidate>
+  <div class="method"><b>Why this matters</b><p class="small muted">Most projects stall because they jump to a solution. A good challenge question is wide enough to allow surprising answers and narrow enough to act on.</p></div>
+  <label class="f" for="ia-theme">Which area is it in?<select id="ia-theme" data-iaf="theme"><option value="">Choose an area</option>${THEMES.map(t=>`<option ${t===IA.theme?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
+  <label class="f" for="ia-hmw">Write it as a "How might we…?" question<span class="hint">For example: "How might we spot condensation before it becomes mould?" or "How might we make it easier for older residents to report a repair?"</span><textarea id="ia-hmw" data-iaf="hmw" placeholder="How might we…">${esc(IA.hmw)}</textarea></label>
+  <details class="tips"><summary>Tips for a good question</summary><ul class="small muted"><li>Name the people it is for, not the system.</li><li>Leave out the solution: "How might we use sensors…" already decides the answer.</li><li>If it feels too big, ask "why?" once; if too small, ask "what's stopping us?"</li></ul></details>
+  <div class="row between"><span></span><button class="btn primary" type="submit">Next: understand people</button></div></form>`;
+}
+function iaStep2(){
+  const sims = IA.hmw ? similar({id:"_ia", title:IA.theme, problem:IA.hmw+" "+IA.who+" "+IA.badday, idea:"", beneficiaries:""}, 3) : [];
+  return `<form class="panel stack" id="ia2" novalidate>
+  ${iaHmwBanner()}
+  <div class="method"><b>Empathise first</b><p class="small muted">Spend a few minutes in the shoes of the people affected. If you can, talk to one resident and one frontline colleague before you generate ideas.</p></div>
+  <label class="f" for="ia-who">Who feels this problem most?<textarea id="ia-who" data-iaf="who" placeholder="e.g. older residents in 1960s flats, our repairs call handlers">${esc(IA.who)}</textarea></label>
+  <label class="f" for="ia-bad">What does a bad day look like for them?<textarea id="ia-bad" data-iaf="badday">${esc(IA.badday)}</textarea></label>
+  <label class="f" for="ia-heard">What have residents or colleagues told you?<span class="hint">Complaints, Tenant Satisfaction Measures, surveys, comments in the office</span><textarea id="ia-heard" data-iaf="heard">${esc(IA.heard)}</textarea></label>
+  <label class="f" for="ia-tried">What has been tried before, here or elsewhere?<textarea id="ia-tried" data-iaf="tried">${esc(IA.tried)}</textarea></label>
+  ${sims.length?`<div class="stack" style="gap:8px"><div class="eyebrow">Related ideas already in Spark</div>${sims.map(({o})=>`<a class="small" href="#idea-${esc(o.id)}">${esc(o.title)}</a>`).join("")}</div>`:""}
+  <p class="small muted">Look at where the issue sits on <a href="https://weareshine.net/onemap/" target="_blank" rel="noopener">SHINE OneMap ↗</a>: neighbouring members may share it.</p>
+  <div class="row between"><button type="button" class="btn" data-ia="go" data-v="1">Back</button><button class="btn primary" type="submit">Next: generate ideas</button></div></form>`;
+}
+function iaHmwBanner(){ return IA.hmw?`<div class="hmw"><span class="eyebrow">Your challenge</span><p>${esc(IA.hmw)}</p></div>`:""; }
+function iaStep3(){
+  const tq = TECHNIQUES.find(t=>t.id===IA.tech)||TECHNIQUES[0];
+  const own=iaOwn().length, ai=IA.ideas.filter(x=>x.src==="claude").length;
+  return `${iaHmwBanner()}
+  <section class="panel stack" style="gap:12px">
+    <div class="row between"><div><div class="eyebrow">Diverge · pick a technique</div><h3>${esc(tq.name)}</h3></div>${iaTimerHtml()}</div>
+    <div class="seg wrap" role="group" aria-label="Technique">${TECHNIQUES.map(t=>`<button data-ia="tech" data-v="${t.id}" aria-pressed="${t.id===IA.tech}">${esc(t.name)}</button>`).join("")}</div>
+    <p>${esc(tq.how)}</p>
+    <ul class="prompts">${tq.prompts.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>
+    <form class="row" id="iaadd" novalidate style="flex-wrap:nowrap"><label class="sr" for="ia-new">New idea</label><input id="ia-new" type="text" placeholder="Type an idea and press Enter" autocomplete="off" style="flex:1 1 auto;min-width:0"><button class="btn primary" type="submit">Add</button></form>
+    <p class="small muted">${own} of your own idea${own===1?"":"s"} so far. Aim for at least 8 before you judge any of them.</p>
+  </section>
+  ${IA.ideas.length?`<section class="panel stack" style="gap:8px"><div class="eyebrow">Your ideas</div><ul class="idealist">${IA.ideas.map(x=>`<li class="${x.src==="claude"?"ai":""}"><span>${esc(x.text)}</span>${x.src==="claude"?'<span class="chip sea">Claude prompt</span>':""}<button class="btn ghost" data-ia="rm" data-v="${esc(x.id)}" aria-label="Remove idea">✕</button></li>`).join("")}</ul></section>`:""}
+  <section class="panel stack" style="gap:10px">
+    <div class="row between"><div><div class="eyebrow">Stuck?</div><h3>Get some prompts from Claude</h3></div>
+    ${S.sample?`<button class="btn sea" data-ia="gen" ${S.busy.gen?"disabled":""}>${S.busy.gen?'<span class="spin"></span> Thinking…':"Generate ideas"}</button>`:`<span class="small muted">Not available right now.</span>`}</div>
+    <p class="small muted">Use this to stretch your thinking, not to replace it. Your own ideas carry what you know about your residents and your organisation, which Claude doesn't. Generate your own first, then use Claude's suggestions as a starting point to build on or argue with.</p>
+    ${own<3&&!ai?`<p class="small"><b>Tip:</b> add at least three ideas of your own before you ask Claude.</p>`:""}
+  </section>
+  <div class="row between"><button class="btn" data-ia="go" data-v="2">Back</button><button class="btn primary" data-ia="go" data-v="4" ${IA.ideas.length<2?"disabled":""}>Next: choose</button></div>`;
+}
+function iaStep4(){
+  const scored=IA.ideas.map(x=>({...x, sc:(x.impact||0)*2+(x.ease||0)}));
+  return `${iaHmwBanner()}
+  <section class="panel stack" style="gap:12px">
+    <div><div class="eyebrow">Converge</div><h3>Rate each idea, then pick one to develop</h3><p class="small muted">Impact: how much it would help residents or the service. Ease: how easy it would be to test small. Ideas that are high on both are your quick wins; high impact but hard may be worth a bigger bet.</p></div>
+    <div class="choose">${IA.ideas.map(x=>`<div class="chrow ${IA.chosen===x.id?"on":""}"><div class="txt">${esc(x.text)} ${x.src==="claude"?'<span class="chip sea">Claude</span>':""}</div>
+      <div class="mini"><span class="small muted">Impact</span>${[1,2,3].map(n=>`<button data-ia="rate" data-k="impact" data-id="${esc(x.id)}" data-v="${n}" aria-pressed="${x.impact===n}">${n}</button>`).join("")}</div>
+      <div class="mini"><span class="small muted">Ease</span>${[1,2,3].map(n=>`<button data-ia="rate" data-k="ease" data-id="${esc(x.id)}" data-v="${n}" aria-pressed="${x.ease===n}">${n}</button>`).join("")}</div>
+      <button class="btn ${IA.chosen===x.id?"primary":""}" data-ia="pick" data-v="${esc(x.id)}">${IA.chosen===x.id?"Chosen ✓":"Pick this"}</button></div>`).join("")}</div>
+    ${iaQuadrant(scored)}
+  </section>
+  <div class="row between"><button class="btn" data-ia="go" data-v="3">Back to ideas</button><button class="btn primary" data-ia="go" data-v="5" ${IA.chosen?"":"disabled"}>Next: shape it</button></div>`;
+}
+function iaQuadrant(list){
+  const rated=list.filter(x=>x.impact&&x.ease); if(!rated.length) return "";
+  const q={win:[],bet:[],easy:[],park:[]};
+  rated.forEach(x=>{ const hi=x.impact>=2, ez=x.ease>=2; (hi&&ez?q.win:hi?q.bet:ez?q.easy:q.park).push(x); });
+  const box=(k,t,d)=>`<div class="qbox"><b>${t}</b><span class="small muted">${d}</span>${q[k].map(x=>`<span class="small">• ${esc(x.text.slice(0,80))}</span>`).join("")||'<span class="small muted">None yet</span>'}</div>`;
+  return `<div class="quad">${box("bet","Big bets","High impact, harder to do")}${box("win","Quick wins","High impact, easier to test")}${box("park","Park for now","Lower impact, harder")}${box("easy","Easy extras","Lower impact, easy")}</div>`;
+}
+function iaStep5(){
+  const x=IA.ideas.find(i=>i.id===IA.chosen); if(!x){ IA.step=4; return iaStep4(); }
+  const c=IA.concept;
+  return `${iaHmwBanner()}
+  <form class="panel stack" id="ia5" novalidate>
+    <div><div class="eyebrow">Shape it</div><h3>${esc(x.text)}</h3><p class="small muted">Turn the idea into a short concept you could explain in a corridor. Keep the first test small: something you could try in weeks, not months.</p></div>
+    <label class="f" for="ia-title">Give it a name<input id="ia-title" type="text" data-iac="title" value="${esc(c.title)}" placeholder="e.g. Condensation early-warning pilot"></label>
+    <label class="f" for="ia-one">Describe it in one or two sentences<textarea id="ia-one" data-iac="oneliner">${esc(c.oneliner||x.text)}</textarea></label>
+    <label class="f" for="ia-cwho">Who does it help, and how will they notice?<input id="ia-cwho" type="text" data-iac="who" value="${esc(c.who||IA.who)}"></label>
+    <label class="f" for="ia-test">What is the smallest test you could run?<span class="hint">e.g. 10 homes for 6 weeks, one estate, one team for a month</span><textarea id="ia-test" data-iac="test">${esc(c.test)}</textarea></label>
+    <details class="tips" ${c.headline||c.quote?"open":""}><summary><b>Work backwards from the result</b> (Amazon's press release method)</summary>
+      <p class="small muted">Imagine the pilot has worked and it's a year from now. Write the headline residents would read in the newsletter, and what one of them would say. If it doesn't sound worth reading, the idea needs more work.</p>
+      <label class="f" for="ia-head">Headline<input id="ia-head" type="text" data-iac="headline" value="${esc(c.headline)}" placeholder="e.g. Residents in Byker see mould cases halve after early-warning pilot"></label>
+      <label class="f" for="ia-quote">What a resident says<textarea id="ia-quote" data-iac="quote" placeholder="&quot;I got a call before I'd even noticed…&quot;">${esc(c.quote)}</textarea></label>
+      <label class="f" for="ia-faqq">The toughest question a board member or resident would ask<input id="ia-faqq" type="text" data-iac="faqq" value="${esc(c.faqq)}" placeholder="e.g. Isn't this just surveillance?"></label>
+      <label class="f" for="ia-faqa">Your answer<textarea id="ia-faqa" data-iac="faqa">${esc(c.faqa)}</textarea></label>
+    </details>
+    <div class="row between"><button type="button" class="btn" data-ia="go" data-v="4">Back</button><button class="btn primary" type="submit">Take it to Submit →</button></div>
+  </form>
+  <p class="small muted">Next you'll score it against the SHINE frameworks and Spark will draft a starter plan and suggest partners.</p>`;
+}
+
+async function iaGenerate(){
+  if(!S.sample||S.busy.gen) return;
+  S.busy.gen=true; render();
+  const prompt=`You help social housing teams in North East England brainstorm. This is the "diverge" stage of a Double Diamond process for SHINE (Social Housing Innovation North East).
+CHALLENGE: ${IA.hmw||"(not written yet)"}
+AREA: ${IA.theme||"not given"}
+WHO IS AFFECTED: ${IA.who||"not given"}
+A BAD DAY FOR THEM: ${IA.badday||"not given"}
+WHAT PEOPLE HAVE SAID: ${IA.heard||"not given"}
+TRIED BEFORE: ${IA.tried||"not given"}
+THE TEAM'S OWN IDEAS SO FAR (do not repeat these; build on or contrast with them):
+${iaOwn().map(x=>"- "+x.text).join("\n")||"- none yet"}
+
+Suggest 6 varied ideas: mix quick low-cost fixes, resident-led ideas, ideas borrowed from other sectors, one data or technology idea, one collaborative idea that SHINE members could do together, and one bold idea. Each is one plain-English sentence under 30 words, practical for a UK registered provider or council. Do not invent named organisations or statistics.
+Return only JSON: {"ideas":["...","..."]}`;
+  try{
+    const res=await S.sample.json(prompt,{modelTier:"default"});
+    const list=(res?.ideas||[]).map(s=>String(s).trim()).filter(Boolean).slice(0,8);
+    list.forEach(t=>IA.ideas.push({id:uid().slice(0,10), text:t.slice(0,300), src:"claude"}));
+    iaSave(); toast(list.length?"Claude added "+list.length+" prompts. Build on them, combine them, or reject them.":"Claude had no suggestions this time.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Claude could not suggest ideas right now."); }
+  S.busy.gen=false; render();
+}
+function iaToSubmit(){
+  const x=IA.ideas.find(i=>i.id===IA.chosen)||{text:""}; const c=IA.concept;
+  const problem=[IA.hmw, IA.badday&&("A bad day for them: "+IA.badday), IA.heard&&("What we've heard: "+IA.heard), IA.tried&&("Tried before: "+IA.tried)].filter(Boolean).join("\n\n");
+  const idea=[c.oneliner||x.text, c.test&&("Smallest test: "+c.test), c.headline&&("Working backwards headline: "+c.headline), c.quote&&("What a resident would say: "+c.quote), c.faqq&&("Toughest question: "+c.faqq+(c.faqa?" Answer: "+c.faqa:""))].filter(Boolean).join("\n\n");
+  S.draft=Object.assign(blankDraft(), {title:(c.title||x.text).slice(0,120), problem, idea, beneficiaries:c.who||IA.who||"", org:S.draft.org||""});
+  saveDraft(); S.step=1; location.hash="submit";
+  toast("Your concept is in the form. Check it, then score it.");
+}
+document.addEventListener("input",e=>{ const t=e.target;
+  if(t.dataset.iaf){ IA[t.dataset.iaf]=t.value; iaSave(); }
+  if(t.dataset.iac){ IA.concept[t.dataset.iac]=t.value; iaSave(); } });
+document.addEventListener("change",e=>{ const t=e.target; if(t.dataset.iaf){ IA[t.dataset.iaf]=t.value; iaSave(); } });
+document.addEventListener("submit",e=>{ const id=e.target.id;
+  if(id==="ia1"){ e.preventDefault(); if(!IA.hmw.trim()){ toast("Write your challenge question first."); return; } IA.step=2; iaSave(); render(); window.scrollTo(0,0); }
+  if(id==="ia2"){ e.preventDefault(); IA.step=3; iaSave(); render(); window.scrollTo(0,0); }
+  if(id==="iaadd"){ e.preventDefault(); const el=$("#ia-new"); const v=(el?.value||"").trim(); if(!v) return; IA.ideas.push({id:uid().slice(0,10), text:v.slice(0,300), src:"me"}); iaSave(); render(); const n=$("#ia-new"); if(n) n.focus(); }
+  if(id==="ia5"){ e.preventDefault(); iaToSubmit(); } }, true);
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-ia]"); if(!b) return; const a=b.dataset.ia;
+  if(a==="go"){ const n=Number(b.dataset.v); if(n>1&&!IA.hmw.trim()){ toast("Write your challenge question first."); IA.step=1; } else if(n>=4&&IA.ideas.length<2){ toast("Add a few ideas first."); IA.step=3; } else if(n===5&&!IA.chosen){ toast("Pick an idea to develop first."); IA.step=4; } else IA.step=n; iaSave(); render(); window.scrollTo(0,0); }
+  if(a==="format"){ IA.format=b.dataset.v; iaSave(); render(); }
+  if(a==="workshop"){ IA.workshop=!IA.workshop; iaSave(); render(); }
+  if(a==="print"){ window.print(); }
+  if(a==="reset"){ if(confirm("Clear this challenge and its ideas and start again?")){ IA=iaBlank(); iaSave(); render(); } }
+  if(a==="tech"){ IA.tech=b.dataset.v; clearInterval(iaTimer.t); iaTimer.end=0; iaSave(); render(); }
+  if(a==="timer"){ const tq=TECHNIQUES.find(t=>t.id===IA.tech)||TECHNIQUES[0]; iaTimer.end=Date.now()+tq.mins*60000; clearInterval(iaTimer.t); iaTimer.t=setInterval(iaTick,1000); render(); }
+  if(a==="timerstop"){ clearInterval(iaTimer.t); iaTimer.end=0; render(); }
+  if(a==="rm"){ IA.ideas=IA.ideas.filter(x=>x.id!==b.dataset.v); if(IA.chosen===b.dataset.v) IA.chosen=null; iaSave(); render(); }
+  if(a==="gen"){ iaGenerate(); }
+  if(a==="rate"){ const x=IA.ideas.find(i=>i.id===b.dataset.id); if(x){ const v=Number(b.dataset.v); x[b.dataset.k]= x[b.dataset.k]===v?undefined:v; iaSave(); render(); } }
+  if(a==="pick"){ IA.chosen=b.dataset.v; const x=IA.ideas.find(i=>i.id===IA.chosen); if(x&&!IA.concept.oneliner) IA.concept.oneliner=x.text; iaSave(); render(); }
+});
+
 /* ---------- render & routing ---------- */
 function isEditing(){ const a=document.activeElement; return a && $("#main").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type!=="checkbox"; }
 function render(){
   const h=(location.hash||"#ideas").slice(1);
-  S.route = h.startsWith("idea-")?"idea":(["ideas","submit","frameworks","partners","learning"].includes(h)?h:"ideas");
+  S.route = h.startsWith("idea-")?"idea":(["ideas","ideate","submit","frameworks","partners","learning"].includes(h)?h:"ideas");
   S.ideaId = S.route==="idea"?h.slice(5):null;
   document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route)?"page":"false"));
   const m=$("#main");
-  const html = S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
+  const html = S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
   m.innerHTML=`<div class="stack" style="gap:20px">${html}</div>`;
 }
 function refresh(){ if(isEditing()) S.dirty=true; else render(); }
