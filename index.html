@@ -326,8 +326,8 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
     </a>
     <nav class="tabs" aria-label="Sections">
       <a href="#ideate" data-r="ideate">Create an idea</a>
+      <a href="#submit" data-r="submit">Evaluate an idea</a>
       <a href="#ideas" data-r="ideas">Ideas<span class="navbadge" id="navdue" hidden></span></a>
-      <a href="#submit" data-r="submit">Submit an idea</a>
       <a href="#lessons" data-r="lessons">Lessons</a>
       <a href="#methods" data-r="methods">Methods</a>
       <a href="#frameworks" data-r="frameworks">Frameworks</a>
@@ -827,8 +827,8 @@ function vIdeas(){
 function fwNotice(){ if(S.gotFw && !S.frameworks.length) return `<div class="banner row between"><span>No scoring frameworks are set up yet.</span>${S.canEdit?`<button class="btn primary" data-a="starter">Load starter frameworks</button>`:`<span class="muted small">Ask an editor to add frameworks.</span>`}</div>`; return ""; }
 function loadingView(t){ return S.offline? `<div class="empty"><h2>Spark can't be reached right now</h2><p class="lede">Check your connection and refresh the page. If it keeps happening, let your SHINE contact know.</p></div>` : `<p class="muted row small"><span class="spin"></span> ${esc(t)}…</p><div class="skel" aria-hidden="true"><div></div><div></div><div></div></div>`; }
 function vSubmit(){
-  const d=S.draft; const steps=`<ol class="stepper" aria-label="Progress">${["Describe","Score","Review & submit"].map((l,ix)=>{ const n=ix+1, st=n<S.step?"done":n===S.step?"on":""; return `<li class="${st}" ${n===S.step?'aria-current="step"':""}><span class="dot">${n<S.step?"✓":n}</span><span class="lbl">${l}</span></li>`; }).join("")}</ol>`;
-  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Submit an idea</div><h1>Tell us about your idea</h1><p class="lede">Describe the problem and the idea in plain English. You'll score it against the SHINE frameworks next, with help from Claude if you want it.</p>${S.step===1&&!S.draft.title?`<p class="small">Not got a clear idea yet? <a href="#ideate">Create one first</a> with a guided creative-thinking walkthrough.</p>`:""}</div>${steps}`;
+  const d=S.draft; const steps=`<ol class="stepper" aria-label="Progress">${["Describe","Score","Stage gate & save"].map((l,ix)=>{ const n=ix+1, st=n<S.step?"done":n===S.step?"on":""; return `<li class="${st}" ${n===S.step?'aria-current="step"':""}><span class="dot">${n<S.step?"✓":n}</span><span class="lbl">${l}</span></li>`; }).join("")}</ol>`;
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Evaluate an idea</div><h1>Evaluate your idea</h1><p class="lede">Describe your idea, score it against the SHINE frameworks (with Claude's help if you want it), then check it's desirable, feasible and viable. Saving it adds it to Ideas with a starter plan.</p>${S.step===1&&!S.draft.title?`<p class="small">Not got a clear idea yet? <a href="#ideate">Create one first</a> with a guided creative-thinking walkthrough.</p>`:""}</div>${steps}`;
   if(S.step===1) return head+`<form class="panel stack" id="f1" novalidate>
     ${d.example?`<div class="banner small">This is example text to show how the app works. Edit it or <button type="button" class="btn ghost" data-a="clear">clear the form</button>.</div>`:""}
     <div class="form2"><label class="f" for="d-title">Idea title<input id="d-title" type="text" data-d="title" value="${esc(d.title)}" required placeholder="e.g. Shared repairs scheduling across members"></label>
@@ -856,7 +856,7 @@ function vSubmit(){
     <div class="fwgrid">${fws.map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
     ${gatePanel(d.gate,"draft",true)}
     <div class="panel stack"><h3>Way of working</h3>${methodPicker(d.methodId,"draft")}${d.methodId&&methodById(d.methodId)?methodStages(methodById(d.methodId)):methods(d.ratings,res.per).map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
-    <div class="row between"><button class="btn" data-a="step" data-v="2">Back to scoring</button><button class="btn primary" data-a="submit" ${S.busy.submit||!d.title.trim()?"disabled":""}>${S.busy.submit?'<span class="spin"></span> Saving…':"Submit and build my plan"}</button></div>`;
+    <div class="row between"><button class="btn" data-a="step" data-v="2">Back to scoring</button><button class="btn primary" data-a="submit" ${S.busy.submit||!d.title.trim()?"disabled":""}>${S.busy.submit?'<span class="spin"></span> Saving…':"Save and build my plan"}</button></div>`;
 }
 function rateRow(c,d){ const v=d.ratings[c.k], ai=d.aiRatings[c.k], why=d.aiRationale[c.k];
   return `<div class="crit"><div class="stack" style="gap:2px;min-width:0"><b>${esc(c.label)}${c.invert?' <span class="muted small">(higher is worse)</span>':""}</b><span class="small muted">${esc(c.help||"")}</span>${why?`<span class="why">Claude: ${esc(why)}</span>`:""}</div>
@@ -875,7 +875,6 @@ function vIdea(id){
    <div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span>${i.scoreAtSubmit!=null&&i.scoreAtSubmit!==res.score?`<p class="small" style="margin-top:8px;opacity:.75">${i.scoreAtSubmit} when submitted. Changed as frameworks and learning updated.</p>`:""}</div></div></div>
   <div class="fwgrid">${activeFw().map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
   ${i.example?"":checkinCard(i)}
-  <div class="row" style="justify-content:flex-end"><a class="btn" href="#evaluate-${esc(id)}">Evaluate this idea</a></div>
   ${gatePanel(S.gateEdit?.[id]||i.gate, id, true)}
   <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Claude":"Template plan"}</span>`:""}${p&&i.planMethod?`<span class="chip">Follows ${esc(i.planMethod)}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
    <div class="panel stack"><h3>Way of working</h3>${methodPicker(i.methodId,id)}${i.methodId&&methodById(i.methodId)?methodStages(methodById(i.methodId)):ms.map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
@@ -1278,7 +1277,7 @@ function iaStep5(){
       <label class="f" for="ia-faqq">The toughest question a board member or resident would ask<input id="ia-faqq" type="text" data-iac="faqq" value="${esc(c.faqq)}" placeholder="e.g. Isn't this just surveillance?"></label>
       <label class="f" for="ia-faqa">Your answer<textarea id="ia-faqa" data-iac="faqa">${esc(c.faqa)}</textarea></label>
     </details>
-    <div class="row between"><button type="button" class="btn" data-ia="go" data-v="4">Back</button><button class="btn primary" type="submit">Take it to Submit →</button></div>
+    <div class="row between"><button type="button" class="btn" data-ia="go" data-v="4">Back</button><button class="btn primary" type="submit">Evaluate it →</button></div>
   </form>
   <p class="small muted">Next you'll score it against the SHINE frameworks and Spark will draft a starter plan and suggest partners.</p>`;
 }
