@@ -64,7 +64,7 @@ header.top{position:sticky;isolation:isolate;top:env(safe-area-inset-top,0px);z-
 .brand img{height:40px;width:auto;display:block}
 .brand svg{flex:none}
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
-nav.tabs a{color:var(--on-head);text-decoration:none;padding:7px 14px;border-radius:999px;font-weight:400;font-size:.95rem;opacity:.85}
+nav.tabs a{color:var(--on-head);text-decoration:none;padding:7px 11px;border-radius:999px;font-weight:400;font-size:.9rem;opacity:.85}
 nav.tabs a:hover{opacity:1;background:rgba(255,255,255,.08)}
 nav.tabs a[aria-current="page"]{background:var(--band);color:var(--on-band);opacity:1}
 main{padding-block:28px 64px}
@@ -295,6 +295,14 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
 .evrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .evsteps{margin:0;padding-left:1.3em;display:grid;gap:4px}
 
+/* modal + privacy */
+#modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+#modal .dialog{position:relative;max-width:560px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.checklist{display:grid;gap:6px;padding-left:1.2em;margin:0}
+.privnote{border-left:3px solid var(--line);padding-left:10px}
+
 .gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
 .gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
 .gatebox{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
@@ -329,7 +337,7 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
 </header>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a9a9a"/><stop offset=".35" stop-color="#f4f4f4"/><stop offset=".55" stop-color="#bdbdbd"/><stop offset=".75" stop-color="#ffffff"/><stop offset="1" stop-color="#a6a6a6"/></linearGradient></defs></svg>
 <main class="wrap" id="main" aria-live="polite"></main>
-<footer class="wrap">For SHINE members · Social Housing Innovation North East · Working together to innovate in social housing</footer>
+<footer class="wrap">For SHINE members · Social Housing Innovation North East · Working together to innovate in social housing · <a href="#privacy">Privacy and data</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -565,7 +573,7 @@ const STARTER = [
 const STATUSES = ["Submitted","In discovery","Piloting","In delivery","Delivered","Paused","Stopped"];
 const BUDGETS = ["Under £10k","£10k–£50k","£50k–£250k","Over £250k","Not sure yet"];
 const PTYPES = ["Housing association","Council","Supplier","Technology partner","Sector body","University or research","Funder","Community or charity","SHINE working group","Other"];
-const PRELS = ["SHINE member","SHINE partner","Worked with us","DIN supplier","Recommended","Not yet engaged"];
+const PRELS = ["SHINE member","SHINE partner","Free network","Worked with us","DIN supplier","Recommended","Not yet engaged"];
 const TIMES = ["Under 3 months","3–6 months","6–12 months","Over a year","Not sure yet"];
 const EXAMPLE = { title:"Low-cost humidity sensors to catch damp and mould early",
   org:"Example Housing Association",
@@ -752,8 +760,9 @@ function sanitizePlan(p){ const s=v=>String(v??"").slice(0,600), arr=(a,n=12)=>A
     success_measures:arr(p.success_measures,8).map(s), risks:arr(p.risks,8).map(x=>({risk:s(x.risk),mitigation:s(x.mitigation)})), shine_collaboration:s(p.shine_collaboration) }; }
 
 /* ---------- data actions ---------- */
-async function submitIdea(){
+async function submitIdea(force){
   const d=S.draft; if(!S.db){ toast("Saving needs you to be signed in to claude.ai."); return; }
+  if(!force && !piiGuard({"Idea title":d.title,"Problem":d.problem,"Idea":d.idea,"Who benefits":d.beneficiaries, "Stage gate notes":Object.values(d.gate||{}).map(x=>x?.note||"").join(" ")},()=>submitIdea(true))) return;
   S.busy.submit=true; render();
   const id=uid(); const doc={ id, title:d.title.trim(), org:d.org.trim(), problem:d.problem.trim(), idea:d.idea.trim(), beneficiaries:d.beneficiaries.trim(), budget:d.budget, timescale:d.timescale, contact:d.contact.trim(),
     ratings:{...d.ratings}, aiRatings:{...d.aiRatings}, aiRationale:{...d.aiRationale}, gate:d.gate||{}, methodId:d.methodId||"", status:"Submitted", createdAt:Date.now(), submittedBy:S.me||null, example:!!d.example };
@@ -768,7 +777,7 @@ async function submitIdea(){
   S.busy.submit=false; delete S.busy["plan-"+id]; render();
 }
 async function regenPlan(id){ const i=S.ideas.find(x=>x.id===id); if(!i) return; S.busy["plan-"+id]=true; render(); try{ const p=await makePlan(i); await S.db.doc("ideas/"+id).update(p); toast("Plan updated"); }catch(e){ toast("Could not update the plan"); } delete S.busy["plan-"+id]; render(); }
-async function saveFeedback(id){ const f=S.fb[id]; if(!f) return; const gi=S.ideas.find(x=>x.id===id); if(["In delivery","Delivered"].includes(f.status) && !["In delivery","Delivered"].includes(gi?.status) && !gateResult(gi?.gate).pass){ toast("This idea hasn't passed the stage gate yet. Mark it desirable, feasible and viable, with evidence, first."); document.querySelector(".gate-panel")?.scrollIntoView({behavior:"smooth",block:"center"}); return; } try{ await S.db.doc("ideas/"+id).update({status:f.status, outcome:{rating:f.rating?Number(f.rating):null, planUseful:f.planUseful||null, lessons:(f.lessons||"").trim(), updatedAt:Date.now()}}); delete S.fb[id]; toast("Feedback saved. The app will learn from it."); }catch(e){ toast("Could not save feedback: "+(e?.message||"")); } render(); }
+async function saveFeedback(id,force){ const f=S.fb[id]; if(!f) return; if(!force && !piiGuard({"Lessons learned":f.lessons},()=>saveFeedback(id,true))) return; const gi=S.ideas.find(x=>x.id===id); if(["In delivery","Delivered"].includes(f.status) && !["In delivery","Delivered"].includes(gi?.status) && !gateResult(gi?.gate).pass){ toast("This idea hasn't passed the stage gate yet. Mark it desirable, feasible and viable, with evidence, first."); document.querySelector(".gate-panel")?.scrollIntoView({behavior:"smooth",block:"center"}); return; } try{ await S.db.doc("ideas/"+id).update({status:f.status, outcome:{rating:f.rating?Number(f.rating):null, planUseful:f.planUseful||null, lessons:(f.lessons||"").trim(), updatedAt:Date.now()}}); delete S.fb[id]; toast("Feedback saved. The app will learn from it."); }catch(e){ toast("Could not save feedback: "+(e?.message||"")); } render(); }
 async function deleteIdea(id){ try{ await S.db.doc("ideas/"+id).delete(); S.confirm=null; location.hash="ideas"; toast("Idea deleted"); }catch(e){ toast("You don't have permission to delete ideas"); } }
 async function loadStarter(){ try{ for(const f of STARTER) await S.db.doc("frameworks/"+f.id).set(f); toast("Starter frameworks loaded"); }catch(e){ toast("Only editors can change frameworks"); } }
 async function saveFw(fw){ try{ await S.db.doc("frameworks/"+fw.id).set(fw); S.fwEdit=null; toast("Framework saved"); }catch(e){ toast("Only editors can change frameworks"); } render(); }
@@ -827,7 +836,8 @@ function vSubmit(){
     <label class="f" for="d-ben">Who benefits?<input id="d-ben" type="text" data-d="beneficiaries" value="${esc(d.beneficiaries)}"></label>
     <div class="form2"><label class="f" for="d-budget">Rough budget<select id="d-budget" data-d="budget">${BUDGETS.map(b=>`<option ${b===d.budget?"selected":""}>${b}</option>`).join("")}</select></label>
     <label class="f" for="d-time">Timescale<select id="d-time" data-d="timescale">${TIMES.map(b=>`<option ${b===d.timescale?"selected":""}>${b}</option>`).join("")}</select></label></div>
-    <label class="f" for="d-contact">Contact name or email <span class="hint">Optional, so other members can follow up</span><input id="d-contact" type="text" data-d="contact" value="${esc(d.contact)}"></label>
+    <label class="f" for="d-contact">Contact name or email <span class="hint">Optional. Your own work contact, or a colleague's with their agreement</span><input id="d-contact" type="text" data-d="contact" value="${esc(d.contact)}"></label>
+    ${privacyNote()}
     <div class="row between"><button type="button" class="btn ghost" data-a="example">Fill with an example</button><button class="btn primary" type="submit">Next: score it</button></div></form>`;
   const fws=activeFw();
   if(!fws.length) return head+fwNotice();
@@ -926,7 +936,7 @@ function matchPartners(idea,n=6){
     const score=hits.length*3+inter+(p.relationship==="Worked with us"?0.6:0)+(String(p.relationship||"").startsWith("SHINE")?0.3:0);
     return {p,hits,score}; }).filter(x=>x.hits.length||x.score>=2).sort((a,b)=>b.score-a.score).slice(0,n);
 }
-const relTone = r => r==="Worked with us"?"good":r==="DIN supplier"?"sun":String(r||"").startsWith("SHINE")?"sea":"";
+const relTone = r => r==="Worked with us"||r==="Free network"?"good":r==="DIN supplier"?"sun":String(r||"").startsWith("SHINE")?"sea":"";
 const safeUrl = u => { u=String(u||"").trim(); if(!u) return ""; if(!/^https?:\/\//i.test(u)) u="https://"+u; try{ return new URL(u).href; }catch(e){ return ""; } };
 function partnerLine(p,hits){ return `<div class="stack" style="gap:2px"><div class="row" style="gap:8px"><b>${esc(p.name)}</b><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div><div class="small muted">${esc(p.type||"")}${hits&&hits.length?` · matches ${hits.map(esc).join(", ")}`:""}</div>${p.contactName||p.contactRole?`<div class="small">Contact: ${esc([p.contactName,p.contactRole].filter(Boolean).join(", "))}${p.contactInfo?` · ${esc(p.contactInfo)}`:""}</div>`:""}</div>`; }
 function ideaPartners(i,mp){
@@ -1354,6 +1364,7 @@ function spForm(){
   const ta=(k,l,h,ph)=>`<label class="f" for="sp-${k}">${l}${h?`<span class="hint">${h}</span>`:""}<textarea id="sp-${k}" data-sp="${k}" placeholder="${esc(ph||"")}">${esc(f[k]||"")}</textarea></label>`;
   return `<div class="stack" style="gap:6px"><div class="eyebrow">Lessons</div><h1>${f.id?"Edit sprint":"Share a sprint"}</h1><p class="lede">Be honest about what didn't work. That's the most useful part for other members.</p></div>
   <form class="panel stack" id="spform" novalidate>
+   ${privacyNote()}
    <div class="form2"><label class="f" for="sp-title">Name of the sprint or project<input id="sp-title" type="text" data-sp="title" value="${esc(f.title)}" required placeholder="e.g. Damp and mould design sprint"></label>
    <label class="f" for="sp-org">Organisation<input id="sp-org" type="text" data-sp="org" value="${esc(f.org)}"></label></div>
    <div class="form2"><label class="f" for="sp-when">When<input id="sp-when" type="text" data-sp="when" value="${esc(f.when)}" placeholder="e.g. July 2023"></label>
@@ -1381,8 +1392,9 @@ function spForm(){
   </section>
   <div class="row between"><button type="button" class="btn" data-a="spCancel">Cancel</button><button class="btn primary" data-a="spSave" ${S.busy.spSave?"disabled":""}>${S.busy.spSave?'<span class="spin"></span> Saving…':"Save and share"}</button></div>`;
 }
-async function spSave(){
+async function spSave(force){
   const f=S.spEdit; if(!f.title?.trim()){ toast("Give the sprint a name"); return; }
+  if(!force && !piiGuard({"Challenge":f.challenge,"What you tried":f.tried,"What worked":f.worked,"What didn't work":f.didnt,"Lessons":f.lessons,"Next time":f.again,"Review notes":Object.values(f.reviewNotes||{}).join(" ")},()=>spSave(true))) return;
   if(!f.contactOk && (f.contactEmail||f.contactPhone)){ toast("Tick the consent box to share contact details, or clear them."); return; }
   const id=f.id||("s-"+uid().slice(0,12));
   const doc={id,title:f.title.trim(),org:(f.org||"").trim(),when:(f.when||"").trim(),format:f.format,challenge:f.challenge||"",tried:f.tried||"",outcome:f.outcome,worked:f.worked||"",didnt:f.didnt||"",lessons:f.lessons||"",again:f.again||"",
@@ -1396,6 +1408,7 @@ async function spSave(){
 }
 async function uploadFiles(input, target){
   const files=[...(input.files||[])]; if(!files.length) return;
+  if(!uploadGuard({files},target)) return;
   if(typeof window.sparkUpload!=="function"){ toast("Uploads aren't available here"); return; }
   S.busy.upload=true; render();
   for(const file of files){
@@ -1496,9 +1509,9 @@ function mdForm(){
 }
 function vMethods(){
   if(S.mdEdit) return mdForm();
-  const ms=S.methods||[];
+  const ms=(S.methods||[]).slice().sort((a,b)=>(!!a.builtIn-!!b.builtIn)||((b.createdAt||0)-(a.createdAt||0)));
   return `<div class="row between"><div class="stack" style="gap:6px;min-width:0;flex:1 1 320px"><div class="eyebrow">Methods</div><h1>Delivery methodologies</h1><p class="lede">After an idea is created and scored, its starter plan can follow Spark's suggested approach or your organisation's own methodology. Upload yours here.</p></div><button class="btn primary" data-a="mdNew">Add your methodology</button></div>
-  ${ms.length?`<div class="cards">${ms.map(m=>`<article class="panel stack" style="gap:8px"><div class="eyebrow">${esc(m.org||"Member methodology")}</div><h3>${esc(m.name)}</h3>${m.summary?`<p class="small muted">${esc(m.summary)}</p>`:""}
+  ${ms.length?`<div class="cards">${ms.map(m=>`<article class="panel stack" style="gap:8px"><div class="eyebrow">${m.builtIn?"Sector method · ":""}${esc(m.org||"Member methodology")}</div><h3>${esc(m.name)}</h3>${m.summary?`<p class="small muted">${esc(m.summary)}</p>`:""}
     <ol class="small stagelist">${m.stages.map(x=>`<li><b>${esc(x.name)}</b>${x.goal?`: ${esc(x.goal)}`:""}</li>`).join("")}</ol>
     ${filesList(m.files,false,m.id)}
     <div class="row"><button class="btn" data-a="mdEdit" data-id="${esc(m.id)}">Edit</button>${S.canEdit?`<button class="btn ghost danger" data-a="mdDel" data-id="${esc(m.id)}">Delete</button>`:""}</div></article>`).join("")}</div>`
@@ -1561,8 +1574,9 @@ function checkinCard(i){
   ${hist.length?`<details><summary class="small">Check-in history (${hist.length})</summary><ul class="small cihist">${hist.map(h=>`<li><b>${new Date(h.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</b> · ${esc(HEALTH.find(x=>x[0]===h.health)?.[1]||"")}${h.status?` · ${esc(h.status)}`:""}${h.note?`: ${esc(h.note)}`:""}</li>`).join("")}</ul></details>`:""}</section>`;
 }
 function fmtAgo(t){ const d=Math.round((Date.now()-t)/DAY); return d<=0?"today":d===1?"yesterday":d+" days ago"; }
-async function saveCheckin(id){
+async function saveCheckin(id,force){
   const i=S.ideas.find(x=>x.id===id); const c=S.ci[id]||{}; if(!i) return;
+  if(!force && !piiGuard({"Check-in note":c.note},()=>saveCheckin(id,true))) return;
   if(!c.health){ toast("Choose how it's going overall"); return; }
   const status=c.status||i.status||"Submitted";
   if(["In delivery","Delivered"].includes(status) && !["In delivery","Delivered"].includes(i.status) && !gateResult(i.gate).pass){ toast("This idea hasn't passed the stage gate yet, so it can't move into delivery."); return; }
@@ -1631,6 +1645,69 @@ document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(
   if(a==="evSave") evSave(b.dataset.id);
 });
 
+/* ---------- data protection: keep personal data out of Spark ---------- */
+const PII_RULES=[
+  ["an email address",/[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/gi],
+  ["a phone number",/(?:\+44\s?7\d{3}|\b07\d{3})\s?\d{3}\s?\d{3}\b|\b0\d{2,4}\s?\d{3}\s?\d{3,4}\b/g],
+  ["a full postcode",/\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/gi],
+  ["a house number and street",/\b\d{1,4}[a-z]?,?\s+[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s(?:Road|Rd|Street|St|Avenue|Ave|Close|Lane|Drive|Way|Court|Gardens|Terrace|Crescent|Place|Grove|View|Walk|Square)\b/g],
+  ["a National Insurance number",/\b[A-CEGHJ-PR-TW-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b/gi],
+  ["a date of birth",/\b(?:dob|d\.o\.b|born)\b[^.\n]{0,20}\d{1,2}[\/.-]\d{1,2}[\/.-](?:19|20)?\d{2}\b/gi],
+  ["a named individual",/\b(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s+[A-Z][a-z]+/g],
+  ["a tenancy or account reference",/\b(?:tenancy|tenant|account|customer|property|uprn)\s*(?:ref(?:erence)?|no\.?|number|id)?\s*[:#]?\s*[A-Z]{0,3}\d{5,}\b/gi],
+];
+function piiScan(fields){ const hits=[]; for(const [label,text] of Object.entries(fields)){ const t=String(text||""); for(const [what,re] of PII_RULES){ re.lastIndex=0; const m=t.match(re); if(m) hits.push({label,what,sample:m[0].slice(0,40)}); } } return hits; }
+function modal(html){ let m=document.getElementById("modal"); if(!m){ m=document.createElement("div"); m.id="modal"; document.body.appendChild(m); }
+  if(!html){ m.innerHTML=""; m.hidden=true; document.removeEventListener("keydown",modalKey); return; }
+  m.hidden=false; m.innerHTML=`<div class="scrim" data-a="modalClose"></div><div class="dialog panel stack" role="dialog" aria-modal="true" aria-labelledby="mtitle" style="gap:12px">${html}</div>`; m.querySelector("button")?.focus(); document.addEventListener("keydown",modalKey); }
+function modalKey(e){ if(e.key==="Escape"){ S.modalCb=null; modal(null); } }
+// Returns true to go ahead now; otherwise shows a warning and calls proceed() if the person confirms.
+function piiGuard(fields, proceed){
+  const hits=piiScan(fields); if(!hits.length) return true;
+  S.modalCb=proceed;
+  modal(`<div class="eyebrow">Data protection</div><h3 id="mtitle">This may include personal data</h3>
+   <p class="small">Spark is open to anyone with the link, so it must not hold information about residents or other individuals. We spotted:</p>
+   <ul class="small">${hits.slice(0,6).map(h=>`<li>${esc(h.what)} in <b>${esc(h.label)}</b> ("${esc(h.sample)}")</li>`).join("")}</ul>
+   <p class="small muted">Describe people in general terms instead, e.g. "an older resident in a 1960s flat" rather than a name or address.</p>
+   <div class="row between"><button class="btn ghost" data-a="modalGo">It's not about a real person, save anyway</button><button class="btn primary" data-a="modalClose">Go back and edit</button></div>`);
+  return false;
+}
+function uploadGuard(input,target){
+  if(S.uploadAck) return true;
+  S.modalCb=()=>{ S.uploadAck=true; uploadFiles(input,target); };
+  modal(`<div class="eyebrow">Before you upload</div><h3 id="mtitle">Check the file is safe to share</h3>
+   <p class="small">Files on Spark can be opened by anyone with the link. Only upload a file if all of these are true:</p>
+   <ul class="small checklist"><li>It has <b>no residents' personal data</b>: names, addresses, contact details, photos of people or homes that identify them, tenancy references or case notes.</li>
+   <li>It has <b>no special category data</b>: health, disability, ethnicity, religion, sexuality, or criminal records, even if anonymised badly.</li>
+   <li>Any <b>staff named</b> in it have agreed, and spreadsheets have had hidden tabs, comments and tracked changes removed.</li>
+   <li>Nothing in it is <b>confidential or commercially sensitive</b>, and you have the right to share it.</li></ul>
+   <label class="check"><input type="checkbox" id="upok"> I've checked this file and it meets all of the above</label>
+   <div class="row between"><button class="btn ghost" data-a="modalClose">Cancel</button><button class="btn primary" data-a="modalGo" data-need="upok">Upload</button></div>`);
+  try{ input.value&&(input.value=""); }catch(e){} return false;
+}
+function privacyNote(){ return `<p class="small muted privnote">Spark is open to anyone with the link. Don't include residents' names, addresses, contact details, health information or case details. <a href="#privacy">Privacy and data</a></p>`; }
+function vPrivacy(){
+  return `<div class="stack" style="gap:6px"><div class="eyebrow">Privacy and data</div><h1>Keeping personal data out of Spark</h1><p class="lede">Spark is built for sharing ideas and lessons between SHINE members, not for handling information about residents. Anyone with the link can read what's here, so treat everything you add as public.</p></div>
+  <section class="panel stack"><h3>Never add</h3><ul>
+   <li>Residents' names, addresses, postcodes, phone numbers, emails, dates of birth or tenancy and account references</li>
+   <li>Health, disability, vulnerability, ethnicity, religion, sexuality or criminal record details (special category data under UK GDPR)</li>
+   <li>Case notes, complaints, photos or videos that could identify a person or their home</li>
+   <li>Spreadsheets or exports from housing, repairs or CRM systems, even if you think they're anonymised</li>
+   <li>Staff details without their agreement, or anything confidential or commercially sensitive</li></ul>
+   <p class="small muted">Instead, describe people and places in general terms ("a family in a damp two-bed flat"), give counts and percentages, and remove hidden tabs, comments and tracked changes from documents before uploading.</p></section>
+  <section class="panel stack"><h3>What's fine to add</h3><ul><li>Ideas, challenges, methods and lessons described without identifying anyone</li><li>Your own work contact details, if you're happy for members to get in touch</li><li>A colleague's work contact details, with their agreement (Lessons asks you to confirm this)</li><li>Slides, reports and templates that are already safe to share outside your organisation</li></ul></section>
+  <section class="panel stack"><h3>How Spark handles data</h3><ul>
+   <li><b>Storage:</b> ideas, lessons and files are stored in a Supabase database and file store hosted in London (UK).</li>
+   <li><b>Claude:</b> when you ask Claude to score, plan, search or read a file, that text or file is sent to Anthropic's API to produce the answer. Anthropic does not use API data to train its models by default. It may process data outside the UK.</li>
+   <li><b>Who can see it:</b> anyone with the Spark link. Uploaded files have public links.</li>
+   <li><b>Checks:</b> Spark warns you if text looks like it contains personal data, and asks you to confirm each upload session. These checks catch common patterns, not everything, so the responsibility stays with the person adding it.</li>
+   <li><b>Removing something:</b> if personal data has been added by mistake, contact SHINE straight away and an editor will delete it. Tell your own data protection officer too, as your organisation may need to assess it as a data breach.</li></ul></section>`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="modalClose"){ S.modalCb=null; modal(null); }
+  if(a==="modalGo"){ if(b.dataset.need&&!document.getElementById(b.dataset.need)?.checked){ toast("Tick the box to confirm"); return; } const cb=S.modalCb; S.modalCb=null; modal(null); cb&&cb(); }
+});
+
 /* ---------- stage gate: desirability, feasibility, viability ---------- */
 const GATE = [
   {k:"desirability", label:"Desirable", q:"Do residents or staff actually want this? What evidence do you have: complaints, tenant voice, interviews, a test?"},
@@ -1663,11 +1740,11 @@ document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(
 function isEditing(){ const a=document.activeElement; return a && $("#main").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type!=="checkbox"; }
 function render(){
   const h=(location.hash||"#ideas").slice(1);
-  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":h.startsWith("evaluate-")?"evaluate1":(["ideas","ideate","submit","evaluate","lessons","methods","frameworks","partners","learning"].includes(h)?h:"ideas");
+  S.route = h.startsWith("idea-")?"idea":h.startsWith("lesson-")?"lesson":h.startsWith("evaluate-")?"evaluate1":(["ideas","ideate","submit","evaluate","lessons","methods","frameworks","partners","learning","privacy"].includes(h)?h:"ideas");
   S.ideaId = S.route==="idea"?h.slice(5):S.route==="lesson"?h.slice(7):S.route==="evaluate1"?h.slice(9):null;
   document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.r===(S.route==="idea"?"ideas":S.route==="lesson"?"lessons":S.route==="evaluate1"?"evaluate":S.route)?"page":"false"));
   const m=$("#main");
-  const html = S.route==="evaluate1"?vEvaluate(S.ideaId):S.route==="evaluate"?vEvaluateList():S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="methods"?vMethods():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
+  const html = S.route==="privacy"?vPrivacy():S.route==="evaluate1"?vEvaluate(S.ideaId):S.route==="evaluate"?vEvaluateList():S.route==="lesson"?vLesson(S.ideaId):S.route==="lessons"?vLessons():S.route==="methods"?vMethods():S.route==="ideate"?vIdeate():S.route==="submit"?vSubmit():S.route==="frameworks"?vFrameworks():S.route==="partners"?vPartners():S.route==="learning"?vLearning():S.route==="idea"?vIdea(S.ideaId):vIdeas();
   m.innerHTML=`<div class="stack" style="gap:20px">${html}</div>`;
   const nd=$("#navdue"); if(nd){ const n=S.gotIdeas?dueList().length:0; nd.hidden=!n; nd.textContent=n; nd.setAttribute("aria-label",n+" check-ins due"); }
 }
