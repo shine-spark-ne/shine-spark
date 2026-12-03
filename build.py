@@ -1,6 +1,7 @@
 """Build index.html for GitHub Pages from src/app.html + src/shim.js.
 
-Usage: python3 build.py <SUPABASE_URL> <SUPABASE_PUBLISHABLE_KEY>
+Usage: python3 build.py <SUPABASE_URL> <SUPABASE_PUBLISHABLE_KEY> [test]
+With "test", writes staging/index.html, which uses Spark's separate test data.
 """
 import pathlib, sys
 
@@ -8,7 +9,8 @@ root = pathlib.Path(__file__).parent
 app = (root / "src/app.html").read_text()
 shim = (root / "src/shim.js").read_text()
 url, key = sys.argv[1], sys.argv[2]
-shim = shim.replace("__SUPABASE_URL__", url).replace("__SUPABASE_PUBLISHABLE_KEY__", key)
+env = "test" if len(sys.argv) > 3 and sys.argv[3] == "test" else "live"
+shim = shim.replace("__SUPABASE_URL__", url).replace("__SUPABASE_PUBLISHABLE_KEY__", key).replace("__SPARK_ENV__", env)
 
 GATE_CSS = """
 .gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
@@ -45,5 +47,9 @@ page = (
     + rest
     + "\n</body>\n</html>\n"
 )
-(root / "index.html").write_text(page)
-print("wrote index.html", len(page), "bytes")
+out = root / ("staging/index.html" if env == "test" else "index.html")
+out.parent.mkdir(exist_ok=True)
+if env == "test":
+    page = page.replace("<body>\n", "<body>\n<div class=\"testbar\" role=\"note\">Test site: try things out here. Nothing you do affects the live Spark. <a href=\"../\">Go to the live site</a></div>\n", 1).replace("<title>", "<title>[TEST] ", 1)
+out.write_text(page)
+print("wrote", out, len(page), "bytes")

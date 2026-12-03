@@ -15,3 +15,15 @@ A website where SHINE (Social Housing Innovation North East) members submit inno
 | `SPARK_PASSCODE` | Optional; no longer needed for members |
 | `SPARK_ADMIN_CODE` | Editor passcode, kept to the core team |
 | `SPARK_MODEL` | Optional. Claude model id; defaults to `claude-sonnet-5-5` |
+
+
+## Test site
+
+`staging/index.html` is a test copy of Spark at `/staging/` on the same Pages site. It sends `x-spark-env: test`, so it reads and writes a separate "test" data space in the same Supabase table (column `env`). Build both with:
+
+    python3 build.py <SUPABASE_URL> <PUBLISHABLE_KEY>        # live: index.html
+    python3 build.py <SUPABASE_URL> <PUBLISHABLE_KEY> test   # test: staging/index.html
+
+## Feedback
+
+The Feedback button (bottom right) saves to the `feedback` collection. Anyone can send; only editors can read it, at `#feedback`.

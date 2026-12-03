@@ -8,7 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
-const COLS = new Set(["ideas", "frameworks", "partners", "settings", "sprints", "methods"]);
+const COLS = new Set(["ideas", "frameworks", "partners", "settings", "sprints", "methods", "feedback"]);
 const EDITOR_COLS = new Set(["frameworks", "settings"]);
 const MODEL = Deno.env.get("SPARK_MODEL") || "claude-sonnet-5-5";
 const ALLOWED_TYPES = new Set([
@@ -22,7 +22,7 @@ const ID_RE = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-spark-code, apikey, authorization, x-client-info",
+  "Access-Control-Allow-Headers": "content-type, x-spark-code, x-spark-env, apikey, authorization, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
   // No code = open member access (anyone with the link). A wrong code is still refused.
   const level = !code ? "member" : safeEqual(code, editor) ? "admin" : safeEqual(code, member) ? "member" : null;
   if (!level) return json({ error: "Passcode not recognised", code: "not_granted" }, 401);
+  // The staging site sends x-spark-env: test and gets its own separate data.
+  const env = req.headers.get("x-spark-env") === "test" ? "test" : "live";
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
@@ -98,8 +100,10 @@ Deno.serve(async (req) => {
     if (action !== "list") {
       if (typeof id !== "string" || !ID_RE.test(id)) return json({ error: "Bad id" }, 400);
       if (EDITOR_COLS.has(collection) && level !== "admin") return json({ error: "Only editors can change this", code: "not_granted" }, 403);
-      if (action === "delete" && (collection === "ideas" || collection === "sprints" || collection === "methods") && level !== "admin") return json({ error: "Only editors can delete this", code: "not_granted" }, 403);
+      if (action === "delete" && (collection === "ideas" || collection === "sprints" || collection === "methods" || collection === "feedback") && level !== "admin") return json({ error: "Only editors can delete this", code: "not_granted" }, 403);
     }
+    // Feedback can be sent by anyone but only read by editors.
+    if (collection === "feedback" && action !== "set" && level !== "admin") return json({ error: "Only editors can read feedback", code: "not_granted" }, 403);
     if (action === "set" || action === "update") {
       if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: "Bad data" }, 400);
       if (JSON.stringify(data).length > 250_000) return json({ error: "That's too much data for one record" }, 413);
@@ -111,19 +115,19 @@ Deno.serve(async (req) => {
       return json({ level });
 
     case "list": {
-      const { data: rows, error } = await sb.from("spark_docs").select("id,data").eq("collection", collection).limit(5000);
+      const { data: rows, error } = await sb.from("spark_docs").select("id,data").eq("env", env).eq("collection", collection).limit(5000);
       if (error) return json({ error: error.message }, 500);
       return json({ docs: rows });
     }
 
     case "set": {
-      const { error } = await sb.from("spark_docs").upsert({ collection, id, data, updated_at: new Date().toISOString() });
+      const { error } = await sb.from("spark_docs").upsert({ env, collection, id, data, updated_at: new Date().toISOString() });
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });
     }
 
     case "update": {
-      const { data: row, error: e1 } = await sb.from("spark_docs").select("data").eq("collection", collection).eq("id", id).maybeSingle();
+      const { data: row, error: e1 } = await sb.from("spark_docs").select("data").eq("env", env).eq("collection", collection).eq("id", id).maybeSingle();
       if (e1) return json({ error: e1.message }, 500);
       if (!row) return json({ error: "Not found" }, 404);
       const merged: Record<string, unknown> = { ...(row.data as Record<string, unknown>) };
@@ -131,13 +135,13 @@ Deno.serve(async (req) => {
         if (v && typeof v === "object" && (v as Record<string, unknown>).__delete__ === true) delete merged[k];
         else merged[k] = v;
       }
-      const { error } = await sb.from("spark_docs").update({ data: merged, updated_at: new Date().toISOString() }).eq("collection", collection).eq("id", id);
+      const { error } = await sb.from("spark_docs").update({ data: merged, updated_at: new Date().toISOString() }).eq("env", env).eq("collection", collection).eq("id", id);
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });
     }
 
     case "delete": {
-      const { error } = await sb.from("spark_docs").delete().eq("collection", collection).eq("id", id);
+      const { error } = await sb.from("spark_docs").delete().eq("env", env).eq("collection", collection).eq("id", id);
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });
     }
@@ -149,7 +153,7 @@ Deno.serve(async (req) => {
       const size = Number(body.size || 0);
       if (!ALLOWED_TYPES.has(type)) return json({ error: "That file type isn't allowed. Use PDF, Word, PowerPoint, Excel, CSV, text or an image." }, 400);
       if (!(size > 0) || size > 25 * 1024 * 1024) return json({ error: "Files must be 25 MB or smaller" }, 413);
-      const path = `uploads/${crypto.randomUUID()}/${name}`;
+      const path = `${env === "test" ? "test/" : ""}uploads/${crypto.randomUUID()}/${name}`;
       const { data: up, error } = await sb.storage.from("spark-files").createSignedUploadUrl(path);
       if (error || !up) return json({ error: error?.message || "Could not prepare upload" }, 500);
       const { data: pub } = sb.storage.from("spark-files").getPublicUrl(path);

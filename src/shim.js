@@ -2,7 +2,8 @@
    the app was written against, backed by the spark-api Supabase Edge Function.
    Anyone with the link can use it; an editor passcode unlocks framework editing. */
 (function () {
-  const CFG = { url: "__SUPABASE_URL__", key: "__SUPABASE_PUBLISHABLE_KEY__" };
+  const CFG = { url: "__SUPABASE_URL__", key: "__SUPABASE_PUBLISHABLE_KEY__", env: "__SPARK_ENV__" };
+  window.SPARK_ENV = CFG.env;
   const FN = CFG.url + "/functions/v1/spark-api";
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -15,7 +16,7 @@
   async function call(action, payload) {
     const r = await fetch(FN, {
       method: "POST",
-      headers: { "content-type": "application/json", apikey: CFG.key, "x-spark-code": code || "" },
+      headers: { "content-type": "application/json", apikey: CFG.key, "x-spark-code": code || "", "x-spark-env": CFG.env },
       body: JSON.stringify(Object.assign({ action }, payload || {})),
     });
     let j = {};
