@@ -315,7 +315,7 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
 .mxx{display:flex;justify-content:space-between;gap:8px}
 .mxbox{position:relative;aspect-ratio:1/1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .mxq{padding:8px;font-size:.78rem;font-weight:600;color:var(--ink-soft);border:1px dashed var(--line)}
-.mxq.ur{background:var(--good-soft);text-align:right} .mxq.ul{text-align:left} .mxq.ll{display:flex;align-items:flex-end} .mxq.lr{display:flex;align-items:flex-end;justify-content:flex-end;background:var(--bad-soft)}
+.mxq.ur{background:var(--soft, rgba(0,0,0,.04));text-align:right} .mxq.ul{text-align:left} .mxq.ll{display:flex;align-items:flex-end} .mxq.lr{display:flex;align-items:flex-end;justify-content:flex-end}
 .mxdot{position:absolute;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.72rem;font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
 .mxlegend{margin:0;padding-left:1.4em;display:grid;gap:6px}
 .mxedit{border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -1777,7 +1777,7 @@ const MX_TEMPLATES=[
 function mxNew(key){ const t=MX_TEMPLATES.find(x=>x.key===key)||MX_TEMPLATES.at(-1); return {id:uid().slice(0,10),template:t.key,name:t.key==="custom"?"":t.name,x:t.x,xl:t.xl,xh:t.xh,y:t.y,yl:t.yl,yh:t.yh,q:{...t.q},stage:"",items:[],createdAt:Date.now()}; }
 function mxGrid(m){
   const pos={}; const pts=(m.items||[]).map((it,ix)=>{ const k=it.x+","+it.y; const n=pos[k]=(pos[k]||0)+1; const off=(n-1)*14; return `<span class="mxdot" style="left:calc(${(it.x-0.5)/5*100}% + ${off%28-7}px);bottom:calc(${(it.y-0.5)/5*100}% - 11px + ${Math.floor(off/28)*14}px)" title="${esc(it.label)}">${ix+1}</span>`; }).join("");
-  return `<div class="mx"><div class="mxy small muted"><span>${esc(m.yh)}</span><b>${esc(m.y||"")}</b><span>${esc(m.yl)}</span></div>
+  return `<div class="mx"><div class="mxy small muted"><span>${esc(m.yl)}</span><b>${esc(m.y||"")}</b><span>${esc(m.yh)}</span></div>
    <div class="mxbox" role="img" aria-label="${esc(m.name)}: ${(m.items||[]).map((it,ix)=>`${ix+1} ${it.label}, ${m.x} ${it.x}, ${m.y} ${it.y}`).join("; ")}">
     <div class="mxq ul">${esc(m.q.ul||"")}</div><div class="mxq ur">${esc(m.q.ur||"")}</div><div class="mxq ll">${esc(m.q.ll||"")}</div><div class="mxq lr">${esc(m.q.lr||"")}</div>${pts}</div>
    <div></div><div class="mxx small muted"><span>${esc(m.xl)}</span><b>${esc(m.x||"")}</b><span>${esc(m.xh)}</span></div></div>`;
