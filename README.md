@@ -2,6 +2,10 @@
 
 A website where SHINE (Social Housing Innovation North East) members submit innovation ideas. Spark scores each idea against the frameworks your team sets, suggests a way of working and a starter plan, and connects members with partners who could help. It learns from the outcomes members record.
 
+- **Live site:** https://shine-spark-ne.github.io/shine-spark/
+- **Test site:** https://shine-spark-ne.github.io/shine-spark/staging/
+- **Repository:** https://github.com/shine-spark-ne/shine-spark (moved from seanlawless1989/shine-spark on 3 Dec 2026)
+
 - **Front end:** `index.html`, a static page served by GitHub Pages. Build it from `src/app.html` and `src/shim.js` with `python3 build.py <SUPABASE_URL> <PUBLISHABLE_KEY>`.
 - **Data and AI:** the Supabase Edge Function `spark-api` (`supabase/functions/spark-api`). It is the only route to the `spark_docs` table, which has row-level security on and no policies, and to Claude.
 - **Files:** shared files go to the public Supabase Storage bucket `spark-files` (25 MB, document and image types) through signed upload URLs from `spark-api`.
