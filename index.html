@@ -306,6 +306,26 @@ fieldset.f{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.f legend{fo
 .linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .contactline a{white-space:nowrap}
 
+/* project matrices */
+.mxcard{border-top:1px solid var(--line);padding-top:12px}
+.mxwrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:720px){.mxwrap{grid-template-columns:1fr}}
+.mx{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px;max-width:420px}
+.mxy{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;justify-content:space-between;align-items:center;text-align:center}
+.mxx{display:flex;justify-content:space-between;gap:8px}
+.mxbox{position:relative;aspect-ratio:1/1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mxq{padding:8px;font-size:.78rem;font-weight:600;color:var(--ink-soft);border:1px dashed var(--line)}
+.mxq.ur{background:var(--good-soft);text-align:right} .mxq.ul{text-align:left} .mxq.ll{display:flex;align-items:flex-end} .mxq.lr{display:flex;align-items:flex-end;justify-content:flex-end;background:var(--bad-soft)}
+.mxdot{position:absolute;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.72rem;font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.mxlegend{margin:0;padding-left:1.4em;display:grid;gap:6px}
+.mxedit{border:1px solid var(--line);border-radius:12px;padding:14px}
+.mxrow{display:grid;grid-template-columns:22px minmax(0,2fr) auto auto minmax(0,2fr) auto;gap:6px;align-items:center}
+.mxrow select{width:auto;padding:4px 6px}
+.mxnum{font-weight:600;font-size:.8rem}
+@media (max-width:640px){.mxrow{grid-template-columns:22px 1fr auto auto;}.mxrow input[data-mxi=note]{grid-column:2/4}}
+.form3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+@media (max-width:640px){.form3{grid-template-columns:1fr}}
+
 .gate{position:fixed;inset:0;z-index:50;background:#000000;color:#FFFFFF;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));overflow:auto}
 .gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--foil)}
 .gatebox{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
@@ -702,8 +722,8 @@ Return only JSON: {"ratings":{"<key>":<1-5>,...},"rationale":{"<key>":"<one shor
     const valid=new Set(activeFw().flatMap(keysFor));
     for(const [k,v] of Object.entries(res?.ratings||{})){ const n=Math.round(Number(v)); if(valid.has(k)&&n>=1&&n<=5){ d.aiRatings[k]=n; d.ratings[k]=n; } }
     for(const [k,v] of Object.entries(res?.rationale||{})) if(valid.has(k)) d.aiRationale[k]=String(v).slice(0,300);
-    save(); toast("Claude suggested scores. Adjust any you disagree with.");
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute, or score by hand.":"Claude could not suggest scores. You can score by hand."); }
+    save(); toast("Spark suggested scores. Adjust any you disagree with.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Spark is busy. Try again in a minute, or score by hand.":"Spark could not suggest scores. You can score by hand."); }
   S.busy.score=false; render();
 }
 function templatePlan(idea, res, ms){
@@ -751,7 +771,7 @@ Return only JSON with this shape:
 {"summary":"2-3 sentences","phases":[{"name":"","weeks":"e.g. Weeks 1-2","goal":"","activities":["3-5 items"],"deliverable":""}],"first_two_weeks":["5-7 concrete actions"],"team":[{"role":"","responsibility":""}],"success_measures":["3-5 measurable"],"risks":[{"risk":"","mitigation":""}],"shine_collaboration":"one or two sentences on how SHINE members could help or reuse this"}
 ${own?`Use exactly ${own.stages.length} phases, one per stage of their methodology.`:"Use 4-5 phases."}`;
     try{ plan=await S.sample.json(prompt,{modelTier:"default"}); if(!plan||!Array.isArray(plan.phases)) throw new Error("shape"); source="claude"; }
-    catch(e){ plan=null; if(e?.code==="rate_limited") toast("Claude is busy, so a template plan was used."); }
+    catch(e){ plan=null; if(e?.code==="rate_limited") toast("Spark is busy, so a template plan was used."); }
   }
   if(!plan){ plan=templatePlan(idea,res,ms); if(own) plan.phases=own.stages.map(x=>({name:x.name,weeks:"",goal:x.goal||"",activities:(x.activities||[]).length?x.activities:["Agree what this stage needs for this idea"],deliverable:x.gate?("Gate: "+x.gate):""})); }
   return {plan:sanitizePlan(plan), planSource:source, planMethod:own?own.name:"", methods:ms, planAt:Date.now(), scoreAtPlan:res.score};
@@ -828,7 +848,7 @@ function fwNotice(){ if(S.gotFw && !S.frameworks.length) return `<div class="ban
 function loadingView(t){ return S.offline? `<div class="empty"><h2>Spark can't be reached right now</h2><p class="lede">Check your connection and refresh the page. If it keeps happening, let your SHINE contact know.</p></div>` : `<p class="muted row small"><span class="spin"></span> ${esc(t)}…</p><div class="skel" aria-hidden="true"><div></div><div></div><div></div></div>`; }
 function vSubmit(){
   const d=S.draft; const steps=`<ol class="stepper" aria-label="Progress">${["Describe","Score","Stage gate & save"].map((l,ix)=>{ const n=ix+1, st=n<S.step?"done":n===S.step?"on":""; return `<li class="${st}" ${n===S.step?'aria-current="step"':""}><span class="dot">${n<S.step?"✓":n}</span><span class="lbl">${l}</span></li>`; }).join("")}</ol>`;
-  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Evaluate an idea</div><h1>Evaluate your idea</h1><p class="lede">Describe your idea, score it against the SHINE frameworks (with Claude's help if you want it), then check it's desirable, feasible and viable. Saving it adds it to Ideas with a starter plan.</p>${S.step===1&&!S.draft.title?`<p class="small">Not got a clear idea yet? <a href="#ideate">Create one first</a> with a guided creative-thinking walkthrough.</p>`:""}</div>${steps}`;
+  const head=`<div class="stack" style="gap:6px"><div class="eyebrow">Evaluate an idea</div><h1>Evaluate your idea</h1><p class="lede">Describe your idea, score it against the SHINE frameworks (with Spark's help if you want it), then check it's desirable, feasible and viable. Saving it adds it to Ideas with a starter plan.</p>${S.step===1&&!S.draft.title?`<p class="small">Not got a clear idea yet? <a href="#ideate">Create one first</a> with a guided creative-thinking walkthrough.</p>`:""}</div>${steps}`;
   if(S.step===1) return head+`<form class="panel stack" id="f1" novalidate>
     ${d.example?`<div class="banner small">This is example text to show how the app works. Edit it or <button type="button" class="btn ghost" data-a="clear">clear the form</button>.</div>`:""}
     <div class="form2"><label class="f" for="d-title">Idea title<input id="d-title" type="text" data-d="title" value="${esc(d.title)}" required placeholder="e.g. Shared repairs scheduling across members"></label>
@@ -844,8 +864,8 @@ function vSubmit(){
   const fws=activeFw();
   if(!fws.length) return head+fwNotice();
   const res=overall(d.ratings, useL(learn()));
-  if(S.step===2) return head+`<div class="panel row between"><div class="stack" style="gap:4px;min-width:0;flex:1 1 280px"><h3>${esc(d.title||"Untitled idea")}</h3><p class="small muted">Rate each item from 1 to 5. A silver underline marks Claude's suggestion.</p></div>
-    ${S.sample?`<button class="btn sea" data-a="suggest" ${S.busy.score?"disabled":""}>${S.busy.score?'<span class="spin"></span> Claude is reading your idea…':"Ask Claude to suggest scores"}</button>`:`<span class="small muted">Claude suggestions are unavailable in this view.</span>`}</div>
+  if(S.step===2) return head+`<div class="panel row between"><div class="stack" style="gap:4px;min-width:0;flex:1 1 280px"><h3>${esc(d.title||"Untitled idea")}</h3><p class="small muted">Rate each item from 1 to 5. A silver underline marks Spark's suggestion.</p></div>
+    ${S.sample?`<button class="btn sea" data-a="suggest" ${S.busy.score?"disabled":""}>${S.busy.score?'<span class="spin"></span> Spark is reading your idea…':"Ask Spark to suggest scores"}</button>`:`<span class="small muted">Spark suggestions are unavailable in this view.</span>`}</div>
     ${fws.map(fw=>`<section class="panel"><div class="eyebrow">${fw.kind==="matrix"?"Matrix":"Scorecard"}</div><h3>${esc(fw.name)}</h3><p class="small muted" style="margin:4px 0 6px">${esc(fw.description||"")}</p>
       ${(fw.kind==="matrix"?[{k:K(fw,"x"),label:fw.x.label,help:fw.x.help},{k:K(fw,"y"),label:fw.y.label,help:fw.y.help}]:(fw.criteria||[]).map(c=>({k:K(fw,c.key),label:c.label,help:c.help,invert:c.invert}))).map(c=>rateRow(c,d)).join("")}</section>`).join("")}
     <div class="row between"><button class="btn" data-a="step" data-v="1">Back</button><div class="row"><span class="muted small" id="livescore">Score so far: <b>${res.score??"–"}</b>/100</span><button class="btn primary" data-a="step" data-v="3">Next: review</button></div></div>`;
@@ -859,7 +879,7 @@ function vSubmit(){
     <div class="row between"><button class="btn" data-a="step" data-v="2">Back to scoring</button><button class="btn primary" data-a="submit" ${S.busy.submit||!d.title.trim()?"disabled":""}>${S.busy.submit?'<span class="spin"></span> Saving…':"Save and build my plan"}</button></div>`;
 }
 function rateRow(c,d){ const v=d.ratings[c.k], ai=d.aiRatings[c.k], why=d.aiRationale[c.k];
-  return `<div class="crit"><div class="stack" style="gap:2px;min-width:0"><b>${esc(c.label)}${c.invert?' <span class="muted small">(higher is worse)</span>':""}</b><span class="small muted">${esc(c.help||"")}</span>${why?`<span class="why">Claude: ${esc(why)}</span>`:""}</div>
+  return `<div class="crit"><div class="stack" style="gap:2px;min-width:0"><b>${esc(c.label)}${c.invert?' <span class="muted small">(higher is worse)</span>':""}</b><span class="small muted">${esc(c.help||"")}</span>${why?`<span class="why">Spark: ${esc(why)}</span>`:""}</div>
   <div><div class="rate" role="group" aria-label="${esc(c.label)}">${[1,2,3,4,5].map(n=>`<button type="button" data-a="rate" data-k="${esc(c.k)}" data-v="${n}" aria-pressed="${v===n}" class="${ai===n?"ai":""}">${n}</button>`).join("")}</div><div class="ratehint" aria-hidden="true"><span>Low</span><span>High</span></div></div></div>`; }
 function vIdea(id){
   if(!S.gotIdeas) return loadingView("Loading idea");
@@ -876,7 +896,7 @@ function vIdea(id){
   <div class="fwgrid">${activeFw().map(fw=>fwPanel(fw,res.per[fw.id])).join("")}</div>
   ${i.example?"":checkinCard(i)}
   ${gatePanel(S.gateEdit?.[id]||i.gate, id, true)}
-  <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Claude":"Template plan"}</span>`:""}${p&&i.planMethod?`<span class="chip">Follows ${esc(i.planMethod)}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
+  <section class="stack plan"><div class="row between"><div><div class="eyebrow">How to get started</div><h2>Starter plan</h2></div><div class="row">${p?`<span class="chip ${i.planSource==="claude"?"sea":""}">${i.planSource==="claude"?"Drafted by Spark AI":"Template plan"}</span>`:""}${p&&i.planMethod?`<span class="chip">Follows ${esc(i.planMethod)}</span>`:""}<button class="btn" data-a="regen" data-id="${esc(id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Drafting…':p?"Redraft plan":"Draft plan"}</button></div></div>
    <div class="panel stack"><h3>Way of working</h3>${methodPicker(i.methodId,id)}${i.methodId&&methodById(i.methodId)?methodStages(methodById(i.methodId)):ms.map(m=>`<div class="method"><b>${esc(m.name)}</b><p class="small muted">${esc(m.why)}</p></div>`).join("")}</div>
    ${p?`<p class="lede">${esc(p.summary)}</p>
    <div class="phases">${p.phases.map(ph=>`<div class="phase"><div><div class="wk">${esc(ph.weeks)}</div><b>${esc(ph.name)}</b></div><div class="stack" style="gap:6px;min-width:0"><p>${esc(ph.goal)}</p><ul>${ph.activities.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>${ph.deliverable?`<p class="small muted">Deliverable: ${esc(ph.deliverable)}</p>`:""}</div></div>`).join("")}</div>
@@ -884,8 +904,9 @@ function vIdea(id){
    <div class="panel"><h3>Team</h3><ul>${p.team.map(t=>`<li><b>${esc(t.role)}</b>: ${esc(t.responsibility)}</li>`).join("")}</ul></div>
    <div class="panel"><h3>Measures of success</h3><ul>${p.success_measures.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>
    <div class="panel"><h3>Risks to manage</h3><ul>${p.risks.map(r=>`<li><b>${esc(r.risk)}</b>: ${esc(r.mitigation)}</li>`).join("")}</ul></div></div>
-   ${p.shine_collaboration?`<div class="banner"><b>Working with SHINE:</b> ${esc(p.shine_collaboration)}</div>`:""}`:(busy?`<p class="muted row"><span class="spin"></span> Claude is drafting the plan from the scores, methods and past ideas…</p>`:`<p class="muted">No plan yet.</p>`)}
+   ${p.shine_collaboration?`<div class="banner"><b>Working with SHINE:</b> ${esc(p.shine_collaboration)}</div>`:""}`:(busy?`<p class="muted row"><span class="spin"></span> Spark is drafting the plan from the scores, methods and past ideas…</p>`:`<p class="muted">No plan yet.</p>`)}
   </section>
+  ${mxPanel(i)}
   ${ideaContact(i)}
   ${helpSection(i)}
   ${ideaFiles(i)}
@@ -969,7 +990,7 @@ Return only JSON: {"website":"","contact_url":"","email":"","phone":"","linkedin
     const patch={website:p.website||site||"", contactUrl:trusted(r.contact_url)?safeUrl(r.contact_url):"", linkedin:/linkedin\.com\/company\//i.test(r.linkedin||"")?safeUrl(r.linkedin):"", contactInfo:p.contactInfo||[email,phone].filter(Boolean).join(" · "), contactSource:trusted(r.source_url)?safeUrl(r.source_url):"", contactCheckedAt:Date.now()};
     await S.db.doc("partners/"+pid).update(patch);
     toast(patch.contactInfo||patch.contactUrl?"Contact details found. Check them before using.":"No public contact details found. Try the website or LinkedIn.");
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't look up contact details this time."); }
+  }catch(e){ toast(e?.code==="rate_limited"?"Spark is busy. Try again in a minute.":"Couldn't look up contact details this time."); }
   delete S.busy["pc-"+pid]; render();
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-a=pcontact]"); if(b) findContact(b.dataset.v); });
@@ -982,8 +1003,8 @@ function ideaPartners(i,mp){
   const shown=new Set(rows.map(x=>x.p.id));
   const others=S.partners.filter(p=>!shown.has(p.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const line=({p,f,hits})=>`<div class="pfit"><div style="min-width:0;flex:1 1 auto">${partnerLine(p,f?null:hits)}${f?`<div class="small" style="margin-top:4px"><span class="chip ${f.fit==="Strong"?"good":""}">${esc(f.fit||"Possible")} fit</span> ${esc(f.role||"")}</div>${f.why?`<div class="small muted">Why: ${esc(f.why)}</div>`:""}${f.ask?`<div class="small muted">Ask them: ${esc(f.ask)}</div>`:""}`:""}</div><button class="btn ghost" data-a="pfrm" data-id="${esc(i.id)}" data-v="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from this idea" title="Not relevant to this idea">✕</button></div>`;
-  return `<div class="panel stack" style="gap:12px"><div class="row between"><div style="min-width:0;flex:1 1 200px"><h3>Partners for this idea</h3><p class="small muted">${fit?`Chosen for this idea${i.partnerFitBy==="claude"?" by Claude from the SHINE directory":""}. Remove any that don't fit, or add your own.`:"Matched from the directory by topic. Refine to pick the best fits and what each could do."}</p></div>
-  ${S.sample?`<button class="btn sea" data-a="pfit" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Refining…':fit?"Refine again":"Refine with Claude"}</button>`:""}</div>
+  return `<div class="panel stack" style="gap:12px"><div class="row between"><div style="min-width:0;flex:1 1 200px"><h3>Partners for this idea</h3><p class="small muted">${fit?`Chosen for this idea${i.partnerFitBy==="claude"?" by Spark from the SHINE directory":""}. Remove any that don't fit, or add your own.`:"Matched from the directory by topic. Refine to pick the best fits and what each could do."}</p></div>
+  ${S.sample?`<button class="btn sea" data-a="pfit" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Refining…':fit?"Refine again":"Refine with Spark"}</button>`:""}</div>
   ${rows.length?rows.map(line).join(""):`<p class="muted small">No partners picked for this idea yet.</p>`}
   ${others.length?`<label class="f small" for="padd-${esc(i.id)}">Add a partner to this idea<select id="padd-${esc(i.id)}" data-padd="${esc(i.id)}"><option value="">Choose from the directory…</option>${others.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.relationship||p.type||"")})</option>`).join("")}</select></label>`:""}</div>`;
 }
@@ -1006,8 +1027,8 @@ Return only JSON: {"partners":[{"id":"","fit":"Strong or Possible","why":"one se
     keep.forEach(f=>seen.add(f.id));
     const fit=keep.concat((Array.isArray(r?.partners)?r.partners:[]).filter(f=>ids.has(f.id)&&!seen.has(f.id)&&!hidden.has(f.id)&&seen.add(f.id)).slice(0,7).map(f=>({id:f.id,fit:f.fit==="Strong"?"Strong":"Possible",why:String(f.why||"").slice(0,300),role:String(f.role||"").slice(0,300),ask:String(f.ask||"").slice(0,200),by:"claude"})));
     await S.db.doc("ideas/"+id).update({partnerFit:fit, partnerFitBy:"claude", partnerFitAt:Date.now()});
-    toast(fit.length?"Partners refined for this idea":"Claude found no strong matches in the directory");
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not refine partners this time."); }
+    toast(fit.length?"Partners refined for this idea":"Spark found no strong matches in the directory");
+  }catch(e){ toast(e?.code==="rate_limited"?"Spark is busy. Try again shortly.":"Spark could not refine partners this time."); }
   delete S.busy["pfit-"+id]; render();
 }
 async function pinPartner(id,pid,extra){ const i=S.ideas.find(x=>x.id===id); if(!i||!pid) return;
@@ -1035,7 +1056,7 @@ function helpSection(i){
   ${oneMapPanel(true)}
   <div class="fwgrid"><div class="panel stack" style="gap:12px"><h3>Members who've tried something similar</h3>${sims.length?sims.map(({o})=>`<div><a href="#idea-${esc(o.id)}"><b>${esc(o.title)}</b></a><div class="small muted">${esc(o.org||"Unnamed organisation")} · ${esc(o.status||"Submitted")}${o.outcome?.rating?` · outcome ${o.outcome.rating}/5`:""}${o.contact?` · Contact: ${esc(o.contact)}`:""}</div></div>`).join(""):`<p class="muted small">No similar ideas in Spark yet. Matches appear here as more members submit.</p>`}</div>
   ${ideaPartners(i,mp)}${sprintLessonsPanel(i)}</div>
-  <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Who else has done this</h3><p class="small muted">Claude searches the web, including Inside Housing, Housing Technology, Housing Digital, DIN and LinkedIn, for housing associations, councils and others who have tried something similar. Check each source before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Searching the sector (up to a minute)…':conn.length?"Search again":"Search the sector"}</button>`:""}</div>
+  <div class="panel stack"><div class="row between"><div style="min-width:0;flex:1 1 280px"><h3>Who else has done this</h3><p class="small muted">Spark searches the web, including Inside Housing, Housing Technology, Housing Digital, DIN and LinkedIn, for housing associations, councils and others who have tried something similar. Check each source before getting in touch.</p></div>${S.sample?`<button class="btn sea" data-a="conn" data-id="${esc(i.id)}" ${busy?"disabled":""}>${busy?'<span class="spin"></span> Searching the sector (up to a minute)…':conn.length?"Search again":"Search the sector"}</button>`:""}</div>
   ${conn.length?`<div class="tblwrap"><table><thead><tr><th>Organisation</th><th>What they did</th><th>Who to ask for and how</th><th></th></tr></thead><tbody>${conn.map((c,ix)=>{ const inDir=S.partners.some(p=>String(p.name).toLowerCase()===String(c.name).toLowerCase()); return `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.type)}</div></td><td>${c.what?`<div>${esc(c.what)}</div>`:""}<div class="${c.what?"small muted":""}">${esc(c.why)}</div>${c.how_to_connect?`<div class="small muted">How: ${esc(c.how_to_connect)}</div>`:""}${c.source_url?`<div class="small"><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Source${c.source_name?": "+esc(c.source_name):""} ↗</a></div>`:""}</td><td>${esc(c.contact_role)}<div class="small stack" style="gap:2px">${c.contact_email?`<a href="mailto:${esc(c.contact_email)}">${esc(c.contact_email)}</a>`:""}${c.contact_phone?`<a href="tel:${esc(c.contact_phone.replace(/\s/g,""))}">${esc(c.contact_phone)}</a>`:""}${c.contact_url?`<a href="${esc(c.contact_url)}" target="_blank" rel="noopener">Contact page ↗</a>`:""}${c.website?`<a href="${esc(c.website)}" target="_blank" rel="noopener">Website ↗</a>`:""}<a href="https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(c.name+" "+(c.contact_role||""))}" target="_blank" rel="noopener">Find on LinkedIn ↗</a></div></td><td>${inDir?'<span class="chip">In directory</span>':`<button class="btn" data-a="addsug" data-id="${esc(i.id)}" data-v="${ix}">Add to directory</button>`}</td></tr>`; }).join("")}</tbody></table></div>`:(busy?"":`<p class="muted small">Find housing associations, councils, suppliers and researchers that have already worked on something similar.</p>`)}
   ${sectorLinks(i)}</div></section>`;
 }
@@ -1066,12 +1087,12 @@ Return only JSON: {"suggestions":[{"name":"","type":"one of: ${PTYPES.join(", ")
     const okUrls=new Set(sources.map(x=>x.url));
     const sug=(Array.isArray(r?.suggestions)?r.suggestions:[]).slice(0,10).map(c=>{ const su=safeUrl(c.source_url); return {name:String(c.name||"").slice(0,120),type:PTYPES.includes(c.type)?c.type:"Other",what:String(c.what_they_did||"").slice(0,400),why:String(c.why||"").slice(0,400),contact_role:String(c.contact_role||"").slice(0,120),how_to_connect:String(c.how_to_connect||"").slice(0,200),source_url:su&&(!web||okUrls.has(c.source_url)||okUrls.has(su))?su:"",source_name:String(c.source_name||"").slice(0,80),website:safeUrl(c.website),contact_url:safeUrl(c.contact_url)&&(!web||okUrls.has(c.contact_url)||okUrls.has(safeUrl(c.contact_url))||(safeUrl(c.website)&&safeUrl(c.contact_url).includes(new URL(safeUrl(c.website)).hostname.replace(/^www\./,''))))?safeUrl(c.contact_url):"",contact_email:/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(c.contact_email||"")?String(c.contact_email).trim():"",contact_phone:/^[+\d][\d\s()-]{8,18}$/.test(c.contact_phone||"")?String(c.contact_phone).trim():""}; }).filter(c=>c.name);
     await S.db.doc("ideas/"+id).update({connections:sug, connectionsAt:Date.now(), connectionsWeb:web, connectionSources:sources.slice(0,20)});
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again shortly.":"Claude could not search for organisations this time."); }
+  }catch(e){ toast(e?.code==="rate_limited"?"Spark is busy. Try again shortly.":"Spark could not search for organisations this time."); }
   delete S.busy["conn-"+id]; render();
 }
 async function addSuggested(id,ix){ const i=S.ideas.find(x=>x.id===id); const c=i?.connections?.[ix]; if(!c) return;
   const pid="p-"+uid().slice(0,12);
-  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:[c.what,c.why].filter(Boolean).join(" "),contactName:"",contactRole:c.contact_role,contactInfo:[c.contact_email,c.contact_phone].filter(Boolean).join(" · "),contactUrl:c.contact_url||"",website:c.website||c.source_url||"",evidenceUrl:c.source_url||"",source:"Suggested by Claude, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); await pinPartner(id,pid,{fit:"Possible",role:c.why,ask:"",by:"member"}); toast("Added to the directory and to this idea"); }
+  try{ await S.db.doc("partners/"+pid).set({id:pid,name:c.name,type:c.type,relationship:"Not yet engaged",tags:[],notes:[c.what,c.why].filter(Boolean).join(" "),contactName:"",contactRole:c.contact_role,contactInfo:[c.contact_email,c.contact_phone].filter(Boolean).join(" · "),contactUrl:c.contact_url||"",website:c.website||c.source_url||"",evidenceUrl:c.source_url||"",source:"Suggested by Spark, not yet checked",createdAt:Date.now(),addedBy:S.me||null}); await pinPartner(id,pid,{fit:"Possible",role:c.why,ask:"",by:"member"}); toast("Added to the directory and to this idea"); }
   catch(e){ toast("Could not add: "+(e?.message||"")); } }
 async function savePartner(){ const f=S.pEdit; if(!f.name?.trim()){ toast("Give the organisation a name"); return; }
   const id=f.id||("p-"+uid().slice(0,12));
@@ -1085,7 +1106,7 @@ function vPartners(){
   const q=(S.pq||"").toLowerCase();
   const list=S.partners.filter(p=>(S.pFilter==="All"||p.relationship===S.pFilter)&&(!q||[p.name,(p.tags||[]).join(" "),p.notes,p.type,p.contactName,p.contactRole].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const tools=`<div class="row between"><div class="row"><label class="small muted" for="pflt">Relationship</label><select id="pflt" style="width:auto">${["All",...PRELS].map(s=>`<option ${s===S.pFilter?"selected":""}>${s}</option>`).join("")}</select><input id="pq" type="text" aria-label="Search partners" placeholder="Search name or expertise" value="${esc(S.pq)}" style="width:min(260px,100%)"></div><button class="btn primary" data-a="pnew">Add a partner</button></div>`;
-  if(!S.partners.length) return head+`<div class="empty"><h2>No partners yet</h2><p class="lede">Add the organisations your team has worked with, SHINE members and sector bodies. Claude can also suggest organisations from each idea's page.</p><button class="btn primary" data-a="pnew">Add a partner</button></div>`;
+  if(!S.partners.length) return head+`<div class="empty"><h2>No partners yet</h2><p class="lede">Add the organisations your team has worked with, SHINE members and sector bodies. Spark can also suggest organisations from each idea's page.</p><button class="btn primary" data-a="pnew">Add a partner</button></div>`;
   return head+tools+`<div class="grid">${list.map(p=>{ const url=safeUrl(p.website); return `<div class="card"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><h3>${esc(p.name)}</h3><span class="chip ${relTone(p.relationship)}">${esc(p.relationship||"")}</span></div>
     <div class="meta"><span>${esc(p.type||"")}</span>${p.source?`<span>· ${esc(p.source)}</span>`:""}</div>${p.notes?`<p class="small">${esc(p.notes)}</p>`:""}
     ${(p.tags||[]).length?`<div class="row" style="gap:6px">${p.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}</div>`:""}
@@ -1106,16 +1127,16 @@ function partnerEditor(){ const f=S.pEdit; const inp=(k,label,hint="")=>`<label 
 function vLearning(){
   if(!S.gotIdeas) return loadingView("Loading");
   const L=learn();
-  return `<div class="stack" style="gap:6px"><div class="eyebrow">Learning</div><h1>What Spark has learned</h1><p class="lede">The app gets better as members record outcomes. It learns in three ways: which criteria predict success, how reviewers correct Claude's scores, and what lessons past projects left behind.</p></div>
+  return `<div class="stack" style="gap:6px"><div class="eyebrow">Learning</div><h1>What Spark has learned</h1><p class="lede">The app gets better as members record outcomes. It learns in three ways: which criteria predict success, how reviewers correct Spark's scores, and what lessons past projects left behind.</p></div>
   <div class="stats"><div class="stat"><div class="eyebrow">Outcomes recorded</div><div class="n">${L.nDone}</div></div><div class="stat"><div class="eyebrow">Score corrections</div><div class="n">${L.calRows.reduce((s,r)=>s+r.n,0)}</div></div><div class="stat"><div class="eyebrow">Lessons captured</div><div class="n">${L.lessons.length}</div></div><div class="stat"><div class="eyebrow">Check-ins</div><div class="n">${L.cis.length}</div></div></div>
   ${L.cis.length?`<p class="small muted">${L.nProv?`${L.nProv} live project${L.nProv===1?"":"s"} without a final outcome count${L.nProv===1?"s":""} provisionally, using the latest check-in (on track = 4, some problems = 3, off track = 2). `:""}${(()=>{const u=L.cis.filter(c=>["yes","partly","no"].includes(c.planUseful)); return u.length?`Plans rated helpful in ${Math.round(100*u.filter(c=>c.planUseful==="yes").length/u.length)}% of check-ins (${u.length}).`:"";})()}</p>`:""}
   ${nudgeBanner()}
   <section class="panel stack"><div class="row between"><div><h3>1. Weights tuned by outcomes</h3><p class="small muted">When an idea's outcome is rated, the app checks whether high scores on each criterion went with good outcomes. Criteria that predict success gain weight and those that don't lose it, within 40–160% of the weight you set. It needs at least 3 outcomes, and confidence grows with each one.</p></div>
    <div class="row"><span class="small">Use learned weights</span><div class="seg" role="group" aria-label="Use learned weights"><button data-a="learned" data-v="1" aria-pressed="${S.settings.applyLearned!==false}" ${S.canEdit?"":"disabled"}>On</button><button data-a="learned" data-v="0" aria-pressed="${S.settings.applyLearned===false}" ${S.canEdit?"":"disabled"}>Off</button></div></div></div>
    <div class="tblwrap"><table><thead><tr><th>Criterion</th><th class="num">Outcomes</th><th class="num">Link to success</th><th class="num">Weight set</th><th class="num">Learned weight</th></tr></thead><tbody>${L.rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.r==null?'<span class="muted">needs 3+</span>':r.r.toFixed(2)}</td><td class="num">${r.base}</td><td class="num"><b>${r.learned.toFixed(1)}</b>${r.m>1.02?' <span class="chip good">↑</span>':r.m<0.98?' <span class="chip warn">↓</span>':""}</td></tr>`).join("")}</tbody></table></div></section>
-  <section class="panel stack"><h3>2. Claude's scoring, corrected by people</h3><p class="small muted">When reviewers change a score Claude suggested, the difference is recorded. Claude is told about consistent corrections the next time it scores, so its suggestions drift towards your judgement.</p>
-   ${L.calRows.length?`<div class="tblwrap"><table><thead><tr><th>Criterion</th><th class="num">Ideas</th><th class="num">Average correction</th></tr></thead><tbody>${L.calRows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.bias>0?"+":""}${r.bias.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">No corrections yet. They appear once ideas are scored with Claude's help.</p>`}</section>
-  <section class="panel stack"><h3>3. Lessons that shape new plans</h3><p class="small muted">Lessons from finished ideas, and similar past ideas, are given to Claude when it drafts a new plan.</p>
+  <section class="panel stack"><h3>2. Spark's scoring, corrected by people</h3><p class="small muted">When reviewers change a score Spark suggested, the difference is recorded. Spark is told about consistent corrections the next time it scores, so its suggestions drift towards your judgement.</p>
+   ${L.calRows.length?`<div class="tblwrap"><table><thead><tr><th>Criterion</th><th class="num">Ideas</th><th class="num">Average correction</th></tr></thead><tbody>${L.calRows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.bias>0?"+":""}${r.bias.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">No corrections yet. They appear once ideas are scored with Spark's help.</p>`}</section>
+  <section class="panel stack"><h3>3. Lessons that shape new plans</h3><p class="small muted">Lessons from finished ideas, and similar past ideas, are given to Spark when it drafts a new plan.</p>
    ${L.lessons.length?L.lessons.slice(0,10).map(i=>`<div class="method"><a href="#idea-${esc(i.id)}"><b>${esc(i.title)}</b></a> <span class="small muted">${esc(i.org||"")} · outcome ${i.outcome.rating}/5</span><p>${esc(i.outcome.lessons)}</p></div>`).join(""):`<p class="muted">No lessons yet. Add them from an idea's "Progress and outcome" section.</p>`}</section>`;
 }
 
@@ -1231,12 +1252,12 @@ function iaStep3(){
     <form class="row" id="iaadd" novalidate style="flex-wrap:nowrap"><label class="sr" for="ia-new">New idea</label><input id="ia-new" type="text" placeholder="Type an idea and press Enter" autocomplete="off" style="flex:1 1 auto;min-width:0"><button class="btn primary" type="submit">Add</button></form>
     <p class="small muted">${own} of your own idea${own===1?"":"s"} so far. Aim for at least 8 before you judge any of them.</p>
   </section>
-  ${IA.ideas.length?`<section class="panel stack" style="gap:8px"><div class="eyebrow">Your ideas</div><ul class="idealist">${IA.ideas.map(x=>`<li class="${x.src==="claude"?"ai":""}"><span>${esc(x.text)}</span>${x.src==="claude"?'<span class="chip sea">Claude prompt</span>':""}<button class="btn ghost" data-ia="rm" data-v="${esc(x.id)}" aria-label="Remove idea">✕</button></li>`).join("")}</ul></section>`:""}
+  ${IA.ideas.length?`<section class="panel stack" style="gap:8px"><div class="eyebrow">Your ideas</div><ul class="idealist">${IA.ideas.map(x=>`<li class="${x.src==="claude"?"ai":""}"><span>${esc(x.text)}</span>${x.src==="claude"?'<span class="chip sea">Spark prompt</span>':""}<button class="btn ghost" data-ia="rm" data-v="${esc(x.id)}" aria-label="Remove idea">✕</button></li>`).join("")}</ul></section>`:""}
   <section class="panel stack" style="gap:10px">
-    <div class="row between"><div><div class="eyebrow">Stuck?</div><h3>Get some prompts from Claude</h3></div>
+    <div class="row between"><div><div class="eyebrow">Stuck?</div><h3>Get some prompts from Spark</h3></div>
     ${S.sample?`<button class="btn sea" data-ia="gen" ${S.busy.gen?"disabled":""}>${S.busy.gen?'<span class="spin"></span> Thinking…':"Generate ideas"}</button>`:`<span class="small muted">Not available right now.</span>`}</div>
-    <p class="small muted">Use this to stretch your thinking, not to replace it. Your own ideas carry what you know about your residents and your organisation, which Claude doesn't. Generate your own first, then use Claude's suggestions as a starting point to build on or argue with.</p>
-    ${own<3&&!ai?`<p class="small"><b>Tip:</b> add at least three ideas of your own before you ask Claude.</p>`:""}
+    <p class="small muted">Use this to stretch your thinking, not to replace it. Your own ideas carry what you know about your residents and your organisation, which Spark doesn't. Generate your own first, then use Spark's suggestions as a starting point to build on or argue with.</p>
+    ${own<3&&!ai?`<p class="small"><b>Tip:</b> add at least three ideas of your own before you ask Spark.</p>`:""}
   </section>
   <div class="row between"><button class="btn" data-ia="go" data-v="2">Back</button><button class="btn primary" data-ia="go" data-v="4" ${IA.ideas.length<2?"disabled":""}>Next: choose</button></div>`;
 }
@@ -1245,7 +1266,7 @@ function iaStep4(){
   return `${iaHmwBanner()}
   <section class="panel stack" style="gap:12px">
     <div><div class="eyebrow">Converge</div><h3>Rate each idea, then pick one to develop</h3><p class="small muted">Impact: how much it would help residents or the service. Ease: how easy it would be to test small. Ideas that are high on both are your quick wins; high impact but hard may be worth a bigger bet.</p></div>
-    <div class="choose">${IA.ideas.map(x=>`<div class="chrow ${IA.chosen===x.id?"on":""}"><div class="txt">${esc(x.text)} ${x.src==="claude"?'<span class="chip sea">Claude</span>':""}</div>
+    <div class="choose">${IA.ideas.map(x=>`<div class="chrow ${IA.chosen===x.id?"on":""}"><div class="txt">${esc(x.text)} ${x.src==="claude"?'<span class="chip sea">Spark</span>':""}</div>
       <div class="mini"><span class="small muted">Impact</span>${[1,2,3].map(n=>`<button data-ia="rate" data-k="impact" data-id="${esc(x.id)}" data-v="${n}" aria-pressed="${x.impact===n}">${n}</button>`).join("")}</div>
       <div class="mini"><span class="small muted">Ease</span>${[1,2,3].map(n=>`<button data-ia="rate" data-k="ease" data-id="${esc(x.id)}" data-v="${n}" aria-pressed="${x.ease===n}">${n}</button>`).join("")}</div>
       <button class="btn ${IA.chosen===x.id?"primary":""}" data-ia="pick" data-v="${esc(x.id)}">${IA.chosen===x.id?"Chosen ✓":"Pick this"}</button></div>`).join("")}</div>
@@ -1301,8 +1322,8 @@ Return only JSON: {"ideas":["...","..."]}`;
     const res=await S.sample.json(prompt,{modelTier:"default"});
     const list=(res?.ideas||[]).map(s=>String(s).trim()).filter(Boolean).slice(0,8);
     list.forEach(t=>IA.ideas.push({id:uid().slice(0,10), text:t.slice(0,300), src:"claude"}));
-    iaSave(); toast(list.length?"Claude added "+list.length+" prompts. Build on them, combine them, or reject them.":"Claude had no suggestions this time.");
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Claude could not suggest ideas right now."); }
+    iaSave(); toast(list.length?"Spark added "+list.length+" prompts. Build on them, combine them, or reject them.":"Spark had no suggestions this time.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Spark is busy. Try again in a minute.":"Spark could not suggest ideas right now."); }
   S.busy.gen=false; render();
 }
 function iaToSubmit(){
@@ -1499,7 +1520,7 @@ const MD_PROMPT=`You are helping a UK social housing organisation turn its own p
 Read the methodology and return only JSON: {"name":"the methodology's own name","summary":"2 sentences on what it is and when to use it","stages":[{"name":"the stage name exactly as the methodology calls it","goal":"what the stage is for","activities":["3-6 key activities or required outputs"],"gate":"the approval, review or exit criteria at the end of the stage, or empty"}]}
 Keep the methodology's own stage names, order and terminology. Don't add stages it doesn't have. If it has templates or required documents, put them in activities.`;
 async function mdRead(fromFile){
-  const f=S.mdEdit; if(!S.sample){ toast("Claude isn't available here"); return; }
+  const f=S.mdEdit; if(!S.sample){ toast("Spark isn't available here"); return; }
   const file=(f.files||[]).find(x=>/\.(pdf|docx|pptx|txt|md|csv)$/i.test(x.name||""));
   if(fromFile&&!file){ toast("Upload a PDF, Word (.docx), PowerPoint (.pptx) or text file first"); return; }
   if(!fromFile&&!String(f.sourceText||"").trim()){ toast("Paste your methodology text first"); return; }
@@ -1508,14 +1529,14 @@ async function mdRead(fromFile){
     const out = fromFile ? await S.sample.doc(MD_PROMPT, file.url) : await S.sample.json(MD_PROMPT+"\n\nMETHODOLOGY\n"+String(f.sourceText).slice(0,40000),{modelTier:"default"});
     const st=stagesFromDoc(out?.stages); if(!st.length) throw new Error("no stages");
     f.stages=st; if(!f.name) f.name=String(out.name||"").slice(0,120); if(!f.summary) f.summary=String(out.summary||"").slice(0,600);
-    toast("Claude read it and drafted "+st.length+" stages. Check them before saving.");
-  }catch(e){ toast(e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Claude couldn't read that: "+(e?.message||"try pasting the text instead")); }
+    toast("Spark read it and drafted "+st.length+" stages. Check them before saving.");
+  }catch(e){ toast(e?.code==="rate_limited"?"Spark is busy. Try again in a minute.":"Spark couldn't read that: "+(e?.message||"try pasting the text instead")); }
   S.busy.mdRead=false; render();
 }
 async function mdSave(){
   const f=S.mdEdit; if(!f.name.trim()){ toast("Give the methodology a name"); return; }
   const stages=f.stages.map(x=>({name:x.name.trim(),goal:x.goal.trim(),activities:String(x.activities||"").split("\n").map(a=>a.trim()).filter(Boolean),gate:(x.gate||"").trim()})).filter(x=>x.name);
-  if(!stages.length){ toast("Add at least one stage, or let Claude read your document"); return; }
+  if(!stages.length){ toast("Add at least one stage, or let Spark read your document"); return; }
   const id=f.id||uid();
   const doc={id,name:f.name.trim(),org:f.org.trim(),summary:f.summary.trim(),sourceText:String(f.sourceText||"").slice(0,40000),stages,files:f.files||[],createdAt:f.createdAt||Date.now(),updatedAt:Date.now(),addedBy:f.addedBy||S.me||null};
   S.busy.mdSave=true; render();
@@ -1525,14 +1546,14 @@ async function mdSave(){
 function mdForm(){
   const f=S.mdEdit;
   return `<div class="stack" style="gap:6px"><div class="eyebrow">Methods</div><h1>${f.id?"Edit methodology":"Add your own methodology"}</h1><p class="lede">Upload your organisation's project or innovation method. Spark plans will then follow your stages, names and gates instead of its own.</p></div>
-  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Step 1</div><h3>Upload or paste it</h3><p class="small muted">Claude can read PDF, Word (.docx), PowerPoint (.pptx) or text files up to 25 MB. Anyone with the Spark link can open uploaded files, so leave out anything confidential.</p></div>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Step 1</div><h3>Upload or paste it</h3><p class="small muted">Spark can read PDF, Word (.docx), PowerPoint (.pptx) or text files up to 25 MB. Anyone with the Spark link can open uploaded files, so leave out anything confidential.</p></div>
    ${filesList(f.files,true,"md")}
    <div class="row"><label class="btn" for="md-file">${S.busy.upload?'<span class="spin"></span> Uploading…':"Upload a file"}</label><input id="md-file" type="file" class="sr" data-upload="md" accept=".pdf,.docx,.pptx,.txt,.md,.csv" ${S.busy.upload?"disabled":""}>
-   <button type="button" class="btn primary" data-a="mdReadFile" ${S.busy.mdRead||!(f.files||[]).length?"disabled":""}>${S.busy.mdRead?'<span class="spin"></span> Reading…':"Read the file with Claude"}</button></div>
+   <button type="button" class="btn primary" data-a="mdReadFile" ${S.busy.mdRead||!(f.files||[]).length?"disabled":""}>${S.busy.mdRead?'<span class="spin"></span> Reading…':"Read the file with Spark"}</button></div>
    <label class="f" for="md-src">Or paste the text<span class="hint">For example the stages from your project management handbook</span><textarea id="md-src" data-md="sourceText" rows="5">${esc(f.sourceText||"")}</textarea></label>
    <div><button type="button" class="btn" data-a="mdReadText" ${S.busy.mdRead?"disabled":""}>Turn the text into stages</button></div>
   </section>
-  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Step 2</div><h3>Check the stages</h3><p class="small muted">Plans will use these stages in this order. Edit anything Claude got wrong.</p></div>
+  <section class="panel stack" style="gap:10px"><div><div class="eyebrow">Step 2</div><h3>Check the stages</h3><p class="small muted">Plans will use these stages in this order. Edit anything Spark got wrong.</p></div>
    <div class="form2"><label class="f" for="md-name">Name<input id="md-name" type="text" data-md="name" value="${esc(f.name)}" placeholder="e.g. North Star Innovation Lifecycle"></label><label class="f" for="md-org">Organisation<input id="md-org" type="text" data-md="org" value="${esc(f.org)}"></label></div>
    <label class="f" for="md-sum">Summary<textarea id="md-sum" data-md="summary" rows="2">${esc(f.summary)}</textarea></label>
    ${f.stages.map((x,ix)=>`<div class="stage-edit stack" style="gap:8px"><div class="row between"><b>Stage ${ix+1}</b><span class="row" style="gap:4px"><button type="button" class="btn ghost" data-a="mdUp" data-v="${ix}" ${ix?"":"disabled"} aria-label="Move stage ${ix+1} up">↑</button><button type="button" class="btn ghost" data-a="mdRm" data-v="${ix}" aria-label="Remove stage ${ix+1}">Remove</button></span></div>
@@ -1550,7 +1571,7 @@ function vMethods(){
     <ol class="small stagelist">${m.stages.map(x=>`<li><b>${esc(x.name)}</b>${x.goal?`: ${esc(x.goal)}`:""}</li>`).join("")}</ol>
     ${filesList(m.files,false,m.id)}
     <div class="row"><button class="btn" data-a="mdEdit" data-id="${esc(m.id)}">Edit</button>${S.canEdit?`<button class="btn ghost danger" data-a="mdDel" data-id="${esc(m.id)}">Delete</button>`:""}</div></article>`).join("")}</div>`
-   :`<div class="panel stack"><h3>No methodologies yet</h3><p class="muted">Add your organisation's stage-gate process, project handbook or innovation lifecycle. Claude reads the document and turns it into stages that plans will follow.</p></div>`}
+   :`<div class="panel stack"><h3>No methodologies yet</h3><p class="muted">Add your organisation's stage-gate process, project handbook or innovation lifecycle. Spark reads the document and turns it into stages that plans will follow.</p></div>`}
   <div class="panel stack" style="gap:6px"><h3>Spark's built-in approach</h3><p class="small muted">If you don't choose one, Spark suggests methods from the idea's scores: design sprints and Lean Startup for bold ideas, Scrum pilots for adjacent ones, Kanban for core improvements, plus Double Diamond with tenants, MoSCoW and stage gates where risk is high.</p></div>`;
 }
 function methodPicker(cur, owner){
@@ -1636,7 +1657,7 @@ function vEvaluateList(){
   if(!S.gotIdeas) return loadingView("Loading ideas");
   const L=useL(learn()); const rows=S.ideas.map(i=>({i,res:overall(i.ratings||{},L),n:evNeeds(i)})).sort((a,b)=>(b.n.needs-a.n.needs)||((b.i.createdAt||0)-(a.i.createdAt||0)));
   return `<div class="stack" style="gap:6px"><div class="eyebrow">Evaluate an idea</div><h1>Is it worth taking forward?</h1><p class="lede">Score an idea against the SHINE frameworks, then check it's desirable, feasible and viable. Only ideas that pass the stage gate move into delivery.</p></div>
-  <ol class="evsteps small"><li><b>Score it</b> against each framework, with Claude's suggestions if you want them.</li><li><b>Run the stage gate</b>: desirable, feasible, viable, with evidence.</li><li><b>Decide</b>: move into delivery, test it first, or rethink.</li></ol>
+  <ol class="evsteps small"><li><b>Score it</b> against each framework, with Spark's suggestions if you want them.</li><li><b>Run the stage gate</b>: desirable, feasible, viable, with evidence.</li><li><b>Decide</b>: move into delivery, test it first, or rethink.</li></ol>
   ${rows.length?`<div class="stack" style="gap:10px">${rows.map(({i,res,n})=>`<article class="panel evrow"><div style="min-width:0;flex:1 1 260px"><a href="#idea-${esc(i.id)}"><b>${esc(i.title)}</b></a><div class="small muted">${esc(i.org||"")}${i.org?" · ":""}${esc(i.status||"Submitted")}</div>
    <div class="row" style="gap:6px;margin-top:6px"><span class="chip">Score ${res.score??"–"}/100</span>${n.missing?`<span class="chip warn">${n.missing} to score</span>`:""}<span class="chip ${n.gate.tone}">${esc(n.gate.label)}</span></div></div>
    <a class="btn ${n.needs?"primary":""}" href="#evaluate-${esc(i.id)}">${n.needs?"Evaluate":"Review again"}</a></article>`).join("")}</div>`
@@ -1649,8 +1670,8 @@ function vEvaluate(id){
   const e=evState(id), fws=activeFw(); const res=overall(e.ratings, useL(learn())); const b=band(res.score,res.per);
   const g=gateFor(id); const gr=gateResult(g);
   return `<div class="stack" style="gap:6px"><a class="small" href="#evaluate">← All ideas to evaluate</a><div class="eyebrow">Evaluate an idea</div><h1>${esc(i.title)}</h1><p class="lede">${esc(i.idea||"")}</p></div>
-  <div class="panel row between"><div class="stack" style="gap:4px;min-width:0;flex:1 1 280px"><div class="eyebrow">Step 1</div><h3>Score it</h3><p class="small muted">Rate each item from 1 to 5. A silver underline marks Claude's suggestion.</p></div>
-   ${S.sample?`<button class="btn sea" data-a="evSuggest" ${S.busy.score?"disabled":""}>${S.busy.score?'<span class="spin"></span> Claude is reading the idea…':"Ask Claude to suggest scores"}</button>`:""}</div>
+  <div class="panel row between"><div class="stack" style="gap:4px;min-width:0;flex:1 1 280px"><div class="eyebrow">Step 1</div><h3>Score it</h3><p class="small muted">Rate each item from 1 to 5. A silver underline marks Spark's suggestion.</p></div>
+   ${S.sample?`<button class="btn sea" data-a="evSuggest" ${S.busy.score?"disabled":""}>${S.busy.score?'<span class="spin"></span> Spark is reading the idea…':"Ask Spark to suggest scores"}</button>`:""}</div>
   ${fws.map(fw=>`<section class="panel"><div class="eyebrow">${fw.kind==="matrix"?"Matrix":"Scorecard"}</div><h3>${esc(fw.name)}</h3><p class="small muted" style="margin:4px 0 6px">${esc(fw.description||"")}</p>
    ${(fw.kind==="matrix"?[{k:K(fw,"x"),label:fw.x.label,help:fw.x.help},{k:K(fw,"y"),label:fw.y.label,help:fw.y.help}]:(fw.criteria||[]).map(c=>({k:K(fw,c.key),label:c.label,help:c.help,invert:c.invert}))).map(c=>rateRow(c,e).replace(/data-a="rate"/g,'data-a="evrate"')).join("")}</section>`).join("")}
   <div class="hero"><div class="stack" style="gap:8px"><div class="eyebrow">Result</div><h2>${esc(b.name)}</h2><p class="small muted">${fws.map(fw=>{const r=res.per[fw.id]; return r?`${esc(fw.name)}: ${r.score!=null?Math.round(r.score):"–"}${r.label?` (${esc(r.label)})`:""}`:"";}).filter(Boolean).join(" · ")}</p></div><div class="bigscore">${ring(res.score,96,8,true)}<div class="stack" style="gap:8px"><div class="eyebrow" style="color:#A6A6A6">Overall score</div><span class="band">${esc(b.name)}</span></div></div></div>
@@ -1733,7 +1754,7 @@ function vPrivacy(){
   <section class="panel stack"><h3>What's fine to add</h3><ul><li>Ideas, challenges, methods and lessons described without identifying anyone</li><li>Your own work contact details, if you're happy for members to get in touch</li><li>A colleague's work contact details, with their agreement (Lessons asks you to confirm this)</li><li>Slides, reports and templates that are already safe to share outside your organisation</li></ul></section>
   <section class="panel stack"><h3>How Spark handles data</h3><ul>
    <li><b>Storage:</b> ideas, lessons and files are stored in a Supabase database and file store hosted in London (UK).</li>
-   <li><b>Claude:</b> when you ask Claude to score, plan, search or read a file, that text or file is sent to Anthropic's API to produce the answer. Anthropic does not use API data to train its models by default. It may process data outside the UK.</li>
+   <li><b>Spark's AI:</b> when you ask Spark to score, plan, search or read a file, that text or file is sent to Spark's AI provider, Anthropic, to produce the answer. Anthropic does not use API data to train its models by default. It may process data outside the UK.</li>
    <li><b>Who can see it:</b> anyone with the Spark link. Uploaded files have public links.</li>
    <li><b>Checks:</b> Spark warns you if text looks like it contains personal data, and asks you to confirm each upload session. These checks catch common patterns, not everything, so the responsibility stays with the person adding it.</li>
    <li><b>Removing something:</b> if personal data has been added by mistake, contact SHINE straight away and an editor will delete it. Tell your own data protection officer too, as your organisation may need to assess it as a data breach.</li></ul></section>`;
@@ -1741,6 +1762,68 @@ function vPrivacy(){
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
   if(a==="modalClose"){ S.modalCb=null; modal(null); }
   if(a==="modalGo"){ if(b.dataset.need&&!document.getElementById(b.dataset.need)?.checked){ toast("Tick the box to confirm"); return; } const cb=S.modalCb; S.modalCb=null; modal(null); cb&&cb(); }
+});
+
+/* ---------- project matrices: teams add their own 2x2s at any stage ---------- */
+const MX_TEMPLATES=[
+  {key:"effort",name:"Effort vs impact",x:"Effort",xl:"Low",xh:"High",y:"Impact",yl:"Low",yh:"High",q:{ul:"Quick wins",ur:"Major projects",ll:"Fill-ins",lr:"Thankless tasks"},use:"Prioritise actions or features"},
+  {key:"stakeholder",name:"Stakeholder power and interest",x:"Interest",xl:"Low",xh:"High",y:"Power",yl:"Low",yh:"High",q:{ul:"Keep satisfied",ur:"Manage closely",ll:"Monitor",lr:"Keep informed"},use:"Plan who to involve and how"},
+  {key:"assumptions",name:"Assumption map",x:"Evidence we have",xl:"Strong",xh:"None",y:"Importance",yl:"Low",yh:"High",q:{ul:"Monitor",ur:"Test first",ll:"Ignore for now",lr:"Research later"},use:"Find the riskiest assumptions to test"},
+  {key:"value",name:"Value vs complexity",x:"Complexity",xl:"Low",xh:"High",y:"Value to residents",yl:"Low",yh:"High",q:{ul:"Do first",ur:"Plan carefully",ll:"Maybe later",lr:"Avoid"},use:"Order a backlog"},
+  {key:"urgent",name:"Urgent vs important",x:"Urgency",xl:"Low",xh:"High",y:"Importance",yl:"Low",yh:"High",q:{ul:"Schedule",ur:"Do now",ll:"Drop",lr:"Delegate"},use:"Sort the team's to-do list"},
+  {key:"risk",name:"Risk register (likelihood and impact)",x:"Likelihood",xl:"Rare",xh:"Almost certain",y:"Impact",yl:"Negligible",yh:"Severe",q:{ul:"Medium",ur:"High",ll:"Low",lr:"Medium"},use:"Track project risks as they change"},
+  {key:"custom",name:"Your own matrix",x:"",xl:"Low",xh:"High",y:"",yl:"Low",yh:"High",q:{ul:"",ur:"",ll:"",lr:""},use:"Set your own axes and quadrants"}
+];
+function mxNew(key){ const t=MX_TEMPLATES.find(x=>x.key===key)||MX_TEMPLATES.at(-1); return {id:uid().slice(0,10),template:t.key,name:t.key==="custom"?"":t.name,x:t.x,xl:t.xl,xh:t.xh,y:t.y,yl:t.yl,yh:t.yh,q:{...t.q},stage:"",items:[],createdAt:Date.now()}; }
+function mxGrid(m){
+  const pos={}; const pts=(m.items||[]).map((it,ix)=>{ const k=it.x+","+it.y; const n=pos[k]=(pos[k]||0)+1; const off=(n-1)*14; return `<span class="mxdot" style="left:calc(${(it.x-0.5)/5*100}% + ${off%28-7}px);bottom:calc(${(it.y-0.5)/5*100}% - 11px + ${Math.floor(off/28)*14}px)" title="${esc(it.label)}">${ix+1}</span>`; }).join("");
+  return `<div class="mx"><div class="mxy small muted"><span>${esc(m.yh)}</span><b>${esc(m.y||"")}</b><span>${esc(m.yl)}</span></div>
+   <div class="mxbox" role="img" aria-label="${esc(m.name)}: ${(m.items||[]).map((it,ix)=>`${ix+1} ${it.label}, ${m.x} ${it.x}, ${m.y} ${it.y}`).join("; ")}">
+    <div class="mxq ul">${esc(m.q.ul||"")}</div><div class="mxq ur">${esc(m.q.ur||"")}</div><div class="mxq ll">${esc(m.q.ll||"")}</div><div class="mxq lr">${esc(m.q.lr||"")}</div>${pts}</div>
+   <div></div><div class="mxx small muted"><span>${esc(m.xl)}</span><b>${esc(m.x||"")}</b><span>${esc(m.xh)}</span></div></div>`;
+}
+function mxQuad(m,it){ return it.y>3?(it.x>3?m.q.ur:it.x<3?m.q.ul:""):it.y<3?(it.x>3?m.q.lr:it.x<3?m.q.ll:""):""; }
+function mxPanel(i){
+  const list=i.matrices||[]; const ed=S.mxEdit&&S.mxEdit.ideaId===i.id?S.mxEdit:null; const phases=(i.plan?.phases||[]).map(p=>p.name).filter(Boolean);
+  return `<section class="panel stack" style="gap:12px" id="mx"><div class="row between"><div style="min-width:0;flex:1 1 260px"><div class="eyebrow">Project tools</div><h3>Matrices</h3><p class="small muted">Add a 2 × 2 at any stage of the project: to prioritise, map stakeholders, test assumptions or track risks. Use a template or set your own axes.</p></div>
+   ${ed?"":`<label class="f small" style="flex:0 1 260px" for="mxadd-${esc(i.id)}">Add a matrix<select id="mxadd-${esc(i.id)}" data-mxadd="${esc(i.id)}"><option value="">Choose…</option>${MX_TEMPLATES.map(t=>`<option value="${t.key}">${esc(t.name)}: ${esc(t.use)}</option>`).join("")}</select></label>`}</div>
+   ${ed?mxEditor(ed,phases):""}
+   ${list.length?list.map(m=>`<article class="mxcard stack" style="gap:10px"><div class="row between"><div style="min-width:0"><b>${esc(m.name)}</b>${m.stage?` <span class="chip">${esc(m.stage)}</span>`:""}<div class="small muted">Updated ${fmtAgo(m.updatedAt||m.createdAt)}</div></div><span class="row" style="gap:4px">${ed?"":`<button class="btn" data-a="mxEdit" data-id="${esc(i.id)}" data-v="${esc(m.id)}">Edit</button><button class="btn ghost" data-a="mxDel" data-id="${esc(i.id)}" data-v="${esc(m.id)}" aria-label="Delete ${esc(m.name)}">Delete</button>`}</span></div>
+     <div class="mxwrap">${mxGrid(m)}<ol class="small mxlegend">${(m.items||[]).map(it=>`<li><b>${esc(it.label)}</b>${mxQuad(m,it)?` <span class="muted">· ${esc(mxQuad(m,it))}</span>`:""}${it.note?`<div class="muted">${esc(it.note)}</div>`:""}</li>`).join("")||'<li class="muted">No items yet. Edit to add some.</li>'}</ol></div></article>`).join(""):(ed?"":`<p class="small muted">No matrices yet.</p>`)}
+  </section>`;
+}
+function mxEditor(ed,phases){ const m=ed.m; const sc=(k,v)=>`<select data-mxi="${k}">${[1,2,3,4,5].map(n=>`<option ${n===v?"selected":""}>${n}</option>`).join("")}</select>`;
+  const inp=(k,l,v,ph="")=>`<label class="f">${l}<input type="text" data-mxf="${k}" value="${esc(v||"")}" placeholder="${esc(ph)}"></label>`;
+  return `<div class="mxedit stack" style="gap:10px">
+   <div class="form2">${inp("name","Matrix name",m.name,"e.g. Pilot stakeholders")}<label class="f">Project stage<span class="hint">Optional</span><input type="text" data-mxf="stage" list="mxstages" value="${esc(m.stage)}" placeholder="e.g. Discovery"><datalist id="mxstages">${phases.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label></div>
+   <details ${m.template==="custom"?"open":""}><summary class="small">Axes and quadrant names</summary><div class="stack" style="gap:8px;margin-top:8px">
+    <div class="form3">${inp("x","Across (x axis)",m.x,"e.g. Cost")}${inp("xl","Left end",m.xl)}${inp("xh","Right end",m.xh)}</div>
+    <div class="form3">${inp("y","Up (y axis)",m.y,"e.g. Benefit")}${inp("yl","Bottom end",m.yl)}${inp("yh","Top end",m.yh)}</div>
+    <div class="form2">${inp("q.ul","Top left",m.q.ul)}${inp("q.ur","Top right",m.q.ur)}</div><div class="form2">${inp("q.ll","Bottom left",m.q.ll)}${inp("q.lr","Bottom right",m.q.lr)}</div></div></details>
+   <div class="stack" style="gap:6px"><b class="small">Items</b>${m.items.map((it,ix)=>`<div class="mxrow" data-ix="${ix}"><span class="mxnum">${ix+1}</span><input type="text" data-mxi="label" value="${esc(it.label)}" placeholder="Item" aria-label="Item ${ix+1}"><label class="small">${esc(m.x||"x")} ${sc("x",it.x)}</label><label class="small">${esc(m.y||"y")} ${sc("y",it.y)}</label><input type="text" data-mxi="note" value="${esc(it.note||"")}" placeholder="Note (optional)" aria-label="Note for item ${ix+1}"><button type="button" class="btn ghost" data-a="mxRmItem" data-v="${ix}" aria-label="Remove item ${ix+1}">✕</button></div>`).join("")}
+    <div><button type="button" class="btn" data-a="mxAddItem">Add an item</button></div></div>
+   ${mxGrid(m)}
+   <div class="row between"><button type="button" class="btn" data-a="mxCancel">Cancel</button><button type="button" class="btn primary" data-a="mxSave">Save matrix</button></div></div>`;
+}
+async function mxSave(){ const ed=S.mxEdit; if(!ed) return; const m=ed.m; const i=S.ideas.find(x=>x.id===ed.ideaId); if(!i) return;
+  if(!m.name.trim()){ toast("Give the matrix a name"); return; } if(!m.x.trim()||!m.y.trim()){ toast("Name both axes"); return; }
+  m.items=m.items.filter(it=>it.label.trim()); if(!piiGuard({"Matrix items":m.items.map(it=>it.label+" "+(it.note||"")).join(" ")},()=>{ S.mxForce=true; mxSave(); }) && !S.mxForce) return; S.mxForce=false;
+  m.updatedAt=Date.now(); const list=(i.matrices||[]).filter(x=>x.id!==m.id); const old=(i.matrices||[]).findIndex(x=>x.id===m.id); if(old>=0) list.splice(old,0,m); else list.push(m);
+  try{ await S.db.doc("ideas/"+i.id).update({matrices:list.slice(-20)}); S.mxEdit=null; toast("Matrix saved"); }catch(e){ toast("Could not save: "+(e?.message||"")); } render(); }
+document.addEventListener("change",e=>{ const t=e.target;
+  if(t.dataset.mxadd&&t.value){ S.mxEdit={ideaId:t.dataset.mxadd,m:mxNew(t.value)}; S.mxEdit.m.items.push({label:"",x:3,y:3,note:""}); render(); document.getElementById("mx")?.scrollIntoView({block:"start"}); }
+  if(t.dataset.mxi&&S.mxEdit&&t.tagName==="SELECT"){ const ix=Number(t.closest(".mxrow").dataset.ix); S.mxEdit.m.items[ix][t.dataset.mxi]=Number(t.value); render(); } });
+document.addEventListener("input",e=>{ const t=e.target; if(!S.mxEdit) return;
+  if(t.dataset.mxf){ const k=t.dataset.mxf; if(k.startsWith("q.")) S.mxEdit.m.q[k.slice(2)]=t.value; else S.mxEdit.m[k]=t.value; }
+  if(t.dataset.mxi&&t.tagName==="INPUT"){ const ix=Number(t.closest(".mxrow").dataset.ix); S.mxEdit.m.items[ix][t.dataset.mxi]=t.value; } });
+document.addEventListener("focusout",e=>{ if(S.mxEdit&&(e.target.dataset?.mxf||e.target.dataset?.mxi)) setTimeout(()=>{ if(!isEditing()) render(); },0); });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(!b) return; const a=b.dataset.a;
+  if(a==="mxAddItem"){ S.mxEdit.m.items.push({label:"",x:3,y:3,note:""}); render(); }
+  if(a==="mxRmItem"){ S.mxEdit.m.items.splice(Number(b.dataset.v),1); render(); }
+  if(a==="mxCancel"){ S.mxEdit=null; render(); }
+  if(a==="mxSave") mxSave();
+  if(a==="mxEdit"){ const i=S.ideas.find(x=>x.id===b.dataset.id); const m=(i?.matrices||[]).find(x=>x.id===b.dataset.v); if(m){ S.mxEdit={ideaId:i.id,m:JSON.parse(JSON.stringify(m))}; render(); document.getElementById("mx")?.scrollIntoView({block:"start"}); } }
+  if(a==="mxDel"){ const i=S.ideas.find(x=>x.id===b.dataset.id); if(i) S.db.doc("ideas/"+i.id).update({matrices:(i.matrices||[]).filter(x=>x.id!==b.dataset.v)}).then(()=>toast("Matrix deleted")).catch(()=>toast("Could not delete")); }
 });
 
 /* ---------- stage gate: desirability, feasibility, viability ---------- */

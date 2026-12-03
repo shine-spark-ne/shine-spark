@@ -59,11 +59,11 @@ function xmlText(xml: string, para: string) {
 }
 async function docBlock(url: string): Promise<Record<string, unknown>> {
   const base = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/spark-files/`;
-  if (!url.startsWith(base) || url.includes("..")) throw new Error("Claude can only read files uploaded to Spark");
+  if (!url.startsWith(base) || url.includes("..")) throw new Error("Spark can only read files uploaded to Spark");
   const r = await fetch(url);
   if (!r.ok) throw new Error("Could not open that file");
   const buf = new Uint8Array(await r.arrayBuffer());
-  if (buf.length > 25 * 1024 * 1024) throw new Error("That file is too big for Claude to read");
+  if (buf.length > 25 * 1024 * 1024) throw new Error("That file is too big for Spark to read");
   const ext = decodeURIComponent(url.split("?")[0]).toLowerCase().split(".").pop() || "";
   if (ext === "pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: encodeBase64(buf) } };
   let text = "";
@@ -73,7 +73,7 @@ async function docBlock(url: string): Promise<Record<string, unknown>> {
     text = names.map((n, i) => (ext === "pptx" ? `--- Slide ${i + 1} ---\n` : "") + xmlText(strFromU8(files[n]), ext === "docx" ? "w:p" : "a:p")).join("\n\n");
   } else if (["txt", "csv", "md"].includes(ext)) {
     text = new TextDecoder().decode(buf);
-  } else throw new Error("Claude can read PDF, Word (.docx), PowerPoint (.pptx) or text files");
+  } else throw new Error("Spark can read PDF, Word (.docx), PowerPoint (.pptx) or text files");
   if (!text.trim()) throw new Error("No text found in that file");
   return { type: "text", text: "UPLOADED DOCUMENT:\n" + text.slice(0, 150_000) };
 }
@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
 
     case "ai": {
       const key = Deno.env.get("ANTHROPIC_API_KEY");
-      if (!key) return json({ error: "Claude isn't set up on this site yet", code: "not_granted" }, 503);
+      if (!key) return json({ error: "Spark's AI isn't set up on this site yet", code: "not_granted" }, 503);
       const prompt = String(body.prompt || "");
       if (!prompt || prompt.length > 60_000) return json({ error: "Bad prompt" }, 400);
       if (throttled(level, body.web === true || body.doc_url ? 6 : 12)) return json({ error: "Too many requests, try again in a minute", code: "rate_limited" }, 429);
@@ -185,9 +185,9 @@ Deno.serve(async (req) => {
             ...(web ? { tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6, user_location: { type: "approximate", country: "GB" } }] } : {}),
           }),
         });
-        if (r.status === 429 || r.status === 529) return json({ error: "Claude is busy", code: "rate_limited" }, 429);
+        if (r.status === 429 || r.status === 529) return json({ error: "Spark is busy", code: "rate_limited" }, 429);
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) return json({ error: j?.error?.message || "Claude request failed" }, 502);
+        if (!r.ok) return json({ error: j?.error?.message || "Spark request failed" }, 502);
         const content = (j.content || []) as Array<Record<string, any>>;
         for (const b of content) {
           if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
@@ -205,7 +205,7 @@ Deno.serve(async (req) => {
       if (!wantJson) return json({ text, sources: src });
       const s = text.indexOf("{"), e = text.lastIndexOf("}");
       try { return json({ json: JSON.parse(text.slice(s, e + 1)), sources: src }); }
-      catch { return json({ error: "Claude's answer wasn't valid JSON", code: "invalid_json" }, 502); }
+      catch { return json({ error: "Spark's AI answer wasn't valid JSON", code: "invalid_json" }, 502); }
     }
 
     default:
